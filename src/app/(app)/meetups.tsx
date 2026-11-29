@@ -218,7 +218,7 @@ function MeetupTabs({
         const count = counts?.[value] ?? 0;
         const name = t(`meetups.${value}`);
         // No-break spaces keep the count with the last word when a long name wraps.
-        const label = count > 0 ? `${name} · ${count}` : name;
+        const label = count > 0 ? `${name}\u00A0·\u00A0${count}` : name;
         return (
           <Pressable
             key={value}
@@ -257,7 +257,7 @@ function MyMeetupCard({ meetup, now }: { meetup: MyMeetup; now: Date }) {
   const meta = [when, meetup.placeName];
   if (open) {
     // A no-break space keeps the number on the line of the words before it.
-    meta.push(t('meetups.spotsLeft', { left: meetup.groupMax - meetup.going }).replace(/ (?=\S+$)/, ' '));
+    meta.push(t('meetups.spotsLeft', { left: meetup.groupMax - meetup.going }).replace(/ (?=\S+$)/, '\u00A0'));
   }
 
   const status =
@@ -266,6 +266,9 @@ function MyMeetupCard({ meetup, now }: { meetup: MyMeetup; now: Date }) {
       : meetup.state === 'full'
         ? t('meetups.status.full', { taken: meetup.going, total: meetup.groupMax })
         : t(`meetups.status.${meetup.state}`);
+  // The requests open once there is someone to answer or someone already invited.
+  const approved = open || meetup.state === 'full';
+  const hasRequests = approved && (meetup.newRequests > 0 || meetup.invited > 0);
 
   return (
     <MeetupCard
@@ -279,15 +282,25 @@ function MyMeetupCard({ meetup, now }: { meetup: MyMeetup; now: Date }) {
           <HintButton label={t('meetups.reviewHintLabel')} hint={t('meetups.reviewHint')} />
         ) : null
       }
-      note={meetup.state === 'rejected' ? meetup.rejectionReason : null}
-    />
+      note={meetup.state === 'rejected' ? meetup.rejectionReason : null}>
+      {hasRequests ? (
+        <CardAction
+          label={t('requests.title')}
+          accessibleLabel={
+            meetup.newRequests > 0 ? t('meetups.requestsWithNew', { number: meetup.newRequests }) : undefined
+          }
+          badge={meetup.newRequests}
+          main
+          onPress={() => router.push({ pathname: '/meetups/[id]/requests', params: { id: meetup.id } })}
+        />
+      ) : null}
+    </MeetupCard>
   );
 }
 
 /** The person's request to join someone else's meetup, with where it stands. */
 function MyRequestCard({ request, now, onWithdraw }: { request: MyRequest; now: Date; onWithdraw: () => void }) {
   const { t } = useTranslation();
-  const fx = useEffects();
   const { meetup } = request;
   const when = useWhen(meetup.startsAt, meetup.timeTbd, now);
   const meta = [when, meetup.placeName];
@@ -302,16 +315,46 @@ function MyRequestCard({ request, now, onWithdraw }: { request: MyRequest; now: 
       status={t(`meetups.status.${request.state}`)}
       look={REQUEST_LOOKS[request.state]}
       note={waiting && request.note ? t('meetups.yourNote', { note: request.note }) : null}>
-      {waiting ? (
-        <Pressable
-          role="button"
-          aria-label={t('meetups.withdraw')}
-          onPress={onWithdraw}
-          style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-          <ThemedText style={[styles.actionText, { color: fx.card.meta }]}>{t('meetups.withdraw')}</ThemedText>
-        </Pressable>
-      ) : null}
+      {waiting ? <CardAction label={t('meetups.withdraw')} onPress={onWithdraw} /> : null}
     </MeetupCard>
+  );
+}
+
+type CardActionProps = {
+  label: string;
+  /** What screen readers say instead of the label, such as how many requests are new. */
+  accessibleLabel?: string;
+  /** A count in a pink badge after the label; nothing shows for 0. */
+  badge?: number;
+  /** The card's main action, outlined in pink; otherwise a quiet text button. */
+  main?: boolean;
+  onPress: () => void;
+};
+
+/** A button at the bottom of a card. */
+function CardAction({ label, accessibleLabel, badge = 0, main = false, onPress }: CardActionProps) {
+  const theme = useTheme();
+  const fx = useEffects();
+  const pink = fx.meetups.status.pink;
+
+  return (
+    <Pressable
+      role="button"
+      aria-label={accessibleLabel ?? label}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.action,
+        main && { borderWidth: 1, borderColor: pink.text, backgroundColor: pink.background },
+        pressed && styles.pressed,
+      ]}>
+      <ThemedText style={[styles.actionText, { color: main ? pink.text : fx.card.meta }]}>{label}</ThemedText>
+      {badge > 0 ? (
+        // The page's own background reads well on the pink in both themes.
+        <View style={[styles.badge, { backgroundColor: theme.brandPink }]}>
+          <ThemedText style={[styles.badgeText, { color: theme.background }]}>{badge}</ThemedText>
+        </View>
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -476,6 +519,8 @@ const styles = StyleSheet.create({
   },
   action: {
     flex: 1,
+    flexDirection: 'row',
+    gap: 6,
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
@@ -485,6 +530,19 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 18,
     fontWeight: 700,
+  },
+  badge: {
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: {
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: 800,
   },
   message: {
     alignItems: 'center',

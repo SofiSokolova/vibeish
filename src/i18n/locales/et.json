@@ -66,7 +66,29 @@
     "withdrawConfirm": "Võta tagasi",
     "mineEmpty": "Siia ilmuvad kohtumised, mille sa lood.",
     "requestsEmpty": "Siia ilmuvad kohtumised, millega soovid liituda.",
-    "loadError": "Kohtumisi ei õnnestunud laadida. Kontrolli internetiühendust ja proovi uuesti."
+    "loadError": "Kohtumisi ei õnnestunud laadida. Kontrolli internetiühendust ja proovi uuesti.",
+    "requestsWithNew": "Soovid, uusi: {{number}}"
+  },
+  "requests": {
+    "title": "Soovid",
+    "group": "Grupis: {{names}}",
+    "you": "sina",
+    "youWithFriends": "sina +{{number}}",
+    "full": "Grupp on koos, vabu kohti pole",
+    "new": "Uued soovid",
+    "empty": "Uusi soove veel pole.",
+    "invite": "Kutsu",
+    "noSpots": "Kohti pole",
+    "decline": "Seekord mitte",
+    "invited": "Grupis",
+    "declined": "Vastus saadetud: seekord mitte",
+    "errors": {
+      "full": "Grupis pole enam vabu kohti.",
+      "closed": "Kohtumine on juba alanud või tühistatud.",
+      "gone": "Sellele soovile on juba vastatud või see on tagasi võetud."
+    },
+    "loadError": "Soove ei õnnestunud laadida. Kontrolli internetiühendust ja proovi uuesti.",
+    "missing": "Kohtumist ei leitud."
   },
   "create": {
     "title": "Uus kohtumine",

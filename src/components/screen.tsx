@@ -9,6 +9,8 @@ import { useEffects, useTheme } from '@/hooks/use-theme';
 
 type ScreenProps = {
   title: string;
+  /** A line under the title, such as the meetup the screen is about. */
+  subtitle?: string;
   description?: string;
   children?: ReactNode;
   /**
@@ -31,7 +33,16 @@ type ScreenProps = {
  * A screen as in the design: a header that stays at the top with a round back button and the
  * title, the content that scrolls under it, and an optional footer pinned at the bottom.
  */
-export function Screen({ title, description, children, back = false, action, centerTitle = false, footer }: ScreenProps) {
+export function Screen({
+  title,
+  subtitle,
+  description,
+  children,
+  back = false,
+  action,
+  centerTitle = false,
+  footer,
+}: ScreenProps) {
   const theme = useTheme();
   const fx = useEffects();
   const insets = useSafeAreaInsets();
@@ -44,9 +55,20 @@ export function Screen({ title, description, children, back = false, action, cen
       <View style={[styles.header, sides, { paddingTop: insets.top + Spacing.three }]}>
         <View style={styles.headerRow}>
           {back ? <BackButton close={back === 'close'} /> : centerTitle && action ? spacer : null}
-          <ThemedText role="heading" style={centerTitle ? styles.centerTitle : styles.title}>
-            {title}
-          </ThemedText>
+          {subtitle ? (
+            <View style={styles.titles}>
+              <ThemedText role="heading" style={styles.stackedTitle}>
+                {title}
+              </ThemedText>
+              <ThemedText themeColor="textSecondary" numberOfLines={1} style={styles.subtitle}>
+                {subtitle}
+              </ThemedText>
+            </View>
+          ) : (
+            <ThemedText role="heading" style={centerTitle ? styles.centerTitle : styles.title}>
+              {title}
+            </ThemedText>
+          )}
           {action ?? (centerTitle && back ? spacer : null)}
         </View>
       </View>
@@ -101,6 +123,19 @@ const styles = StyleSheet.create({
     fontSize: 24,
     lineHeight: 30,
     fontWeight: 800,
+  },
+  titles: {
+    flex: 1,
+    minWidth: 0,
+  },
+  stackedTitle: {
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: 800,
+  },
+  subtitle: {
+    fontSize: 13,
+    lineHeight: 18,
   },
   centerTitle: {
     flex: 1,

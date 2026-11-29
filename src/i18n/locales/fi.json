@@ -66,7 +66,29 @@
     "withdrawConfirm": "Peru",
     "mineEmpty": "Täällä näkyvät tapaamiset, jotka luot.",
     "requestsEmpty": "Täällä näkyvät tapaamiset, joihin pyydät päästä mukaan.",
-    "loadError": "Tapaamisia ei voitu ladata. Tarkista internetyhteys ja yritä uudelleen."
+    "loadError": "Tapaamisia ei voitu ladata. Tarkista internetyhteys ja yritä uudelleen.",
+    "requestsWithNew": "Pyynnöt, uusia: {{number}}"
+  },
+  "requests": {
+    "title": "Pyynnöt",
+    "group": "Ryhmässä: {{names}}",
+    "you": "sinä",
+    "youWithFriends": "sinä +{{number}}",
+    "full": "Ryhmä on koossa, ei vapaita paikkoja",
+    "new": "Uudet pyynnöt",
+    "empty": "Uusia pyyntöjä ei vielä ole.",
+    "invite": "Kutsu",
+    "noSpots": "Ei paikkoja",
+    "decline": "Ei tällä kertaa",
+    "invited": "Ryhmässä",
+    "declined": "Vastaus lähetetty: ei tällä kertaa",
+    "errors": {
+      "full": "Ryhmässä ei ole enää vapaita paikkoja.",
+      "closed": "Tapaaminen on jo alkanut tai peruttu.",
+      "gone": "Pyyntöön on jo vastattu tai se on peruttu."
+    },
+    "loadError": "Pyyntöjä ei voitu ladata. Tarkista internetyhteys ja yritä uudelleen.",
+    "missing": "Tapaamista ei löytynyt."
   },
   "create": {
     "title": "Uusi tapaaminen",

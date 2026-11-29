@@ -66,7 +66,29 @@
     "withdrawConfirm": "Atsaukt",
     "mineEmpty": "Šeit parādīsies tikšanās, ko izveidosi.",
     "requestsEmpty": "Šeit parādīsies tikšanās, uz kurām pieteiksies.",
-    "loadError": "Neizdevās ielādēt tikšanās. Pārbaudi interneta savienojumu un mēģini vēlreiz."
+    "loadError": "Neizdevās ielādēt tikšanās. Pārbaudi interneta savienojumu un mēģini vēlreiz.",
+    "requestsWithNew": "Pieteikumi, jauni: {{number}}"
+  },
+  "requests": {
+    "title": "Pieteikumi",
+    "group": "Grupā: {{names}}",
+    "you": "tu",
+    "youWithFriends": "tu +{{number}}",
+    "full": "Grupa ir pilna, brīvu vietu nav",
+    "new": "Jauni pieteikumi",
+    "empty": "Jaunu pieteikumu vēl nav.",
+    "invite": "Uzaicināt",
+    "noSpots": "Vietu nav",
+    "decline": "Ne šoreiz",
+    "invited": "Grupā",
+    "declined": "Atbilde nosūtīta: ne šoreiz",
+    "errors": {
+      "full": "Grupā vairs nav brīvu vietu.",
+      "closed": "Tikšanās jau ir sākusies vai atcelta.",
+      "gone": "Uz šo pieteikumu jau ir atbildēts, vai tas ir atsaukts."
+    },
+    "loadError": "Neizdevās ielādēt pieteikumus. Pārbaudi interneta savienojumu un mēģini vēlreiz.",
+    "missing": "Tikšanās nav atrasta."
   },
   "create": {
     "title": "Jauna tikšanās",

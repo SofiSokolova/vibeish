@@ -1,4 +1,5 @@
 import { CATEGORIES, type CategorySlug } from '@/constants/categories';
+import { SKILL_LEVELS, type SkillLevel } from '@/constants/skill-levels';
 import { supabase } from '@/lib/supabase';
 
 /** What a card on the meetups screen shows about any meetup. */
@@ -25,6 +26,8 @@ export type MyMeetup = MeetupBasics & {
   groupMax: number;
   /** Requests to join that the author has not answered yet. */
   newRequests: number;
+  /** People the author invited from the requests. */
+  invited: number;
   /** Why moderation turned the meetup down, when it gave a reason. */
   rejectionReason: string | null;
 };
@@ -83,6 +86,7 @@ export async function loadMyMeetups(userId: string, since: Date): Promise<MyMeet
         going,
         groupMax: row.group_max,
         newRequests,
+        invited: row.accepted_count,
         rejectionReason: row.moderation_reason,
       };
     });
@@ -153,6 +157,124 @@ function requestState(status: string, listingStatus: string, full: boolean): Req
 export async function withdrawRequest(id: string): Promise<MeetupsError | null> {
   try {
     const { error } = await supabase.rpc('withdraw_application', { p_application_id: id });
+    return error;
+  } catch (error) {
+    return { message: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** Someone in the group or asking to join it, as the requests screen shows them. */
+export type Person = {
+  userId: string;
+  name: string;
+  avatarPath: string | null;
+};
+
+/** A request to join one of the person's meetups that still waits for an answer. */
+export type Applicant = Person & {
+  /** The request's own id, which inviting or declining needs. */
+  requestId: string;
+  /** Their level in the meetup's hobby, or null when they give none. */
+  level: SkillLevel | null;
+  /** The languages they speak, as codes. */
+  languages: string[];
+  /** What they wrote when asking to join; may be empty. */
+  note: string;
+};
+
+/** One of the person's own meetups with its group and the requests to join it. */
+export type MeetupRequests = {
+  id: string;
+  title: string;
+  category: CategorySlug | null;
+  groupMax: number;
+  /** The author and the friends they bring. */
+  alreadyGoing: number;
+  /** Everyone going so far: the people already going and those invited. */
+  going: number;
+  /** The people the author invited from the requests, whose profiles can be seen. */
+  invited: Person[];
+  /** Requests that wait for an answer, oldest first. */
+  waiting: Applicant[];
+};
+
+function skillLevel(value: number | null | undefined): SkillLevel | null {
+  return SKILL_LEVELS.find((level) => level.value === value)?.value ?? null;
+}
+
+/**
+ * One of the person's meetups with the people invited and the requests that wait for an
+ * answer, each with the person's level in the meetup's hobby. 'missing' when there is no such
+ * meetup of theirs, null when it could not be loaded.
+ */
+export async function loadMeetupRequests(userId: string, listingId: string): Promise<MeetupRequests | 'missing' | null> {
+  try {
+    const { data, error } = await supabase
+      .from('listings')
+      .select(
+        'id, author_id, title, category, group_max, already_going, accepted_count, applications(id, status, note, created_at, applicant:profiles!applications_applicant_id_fkey(id, display_name, avatar_path, languages))',
+      )
+      .eq('id', listingId)
+      .in('applications.status', ['pending', 'accepted'])
+      .maybeSingle();
+    if (error) return null;
+    if (!data || data.author_id !== userId) return 'missing';
+
+    const requests = data.applications
+      .filter((request) => request.applicant)
+      .sort((a, b) => a.created_at.localeCompare(b.created_at));
+    const pending = requests.filter((request) => request.status === 'pending');
+
+    // Levels in the meetup's hobby, for the people still waiting for an answer.
+    const levels = new Map<string, SkillLevel | null>();
+    if (pending.length > 0) {
+      const interests = await supabase
+        .from('user_interests')
+        .select('user_id, skill_level')
+        .eq('category', data.category)
+        .in(
+          'user_id',
+          pending.map((request) => request.applicant.id),
+        );
+      if (interests.error) return null;
+      for (const row of interests.data) levels.set(row.user_id, skillLevel(row.skill_level));
+    }
+
+    return {
+      id: data.id,
+      title: data.title,
+      category: categorySlug(data.category),
+      groupMax: data.group_max,
+      alreadyGoing: data.already_going,
+      going: data.already_going + data.accepted_count,
+      invited: requests
+        .filter((request) => request.status === 'accepted')
+        .map(({ applicant }) => ({
+          userId: applicant.id,
+          name: applicant.display_name,
+          avatarPath: applicant.avatar_path,
+        })),
+      waiting: pending.map(({ id, note, applicant }) => ({
+        requestId: id,
+        userId: applicant.id,
+        name: applicant.display_name,
+        avatarPath: applicant.avatar_path,
+        level: levels.get(applicant.id) ?? null,
+        languages: applicant.languages,
+        note,
+      })),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Invites someone who asked to join, or declines them. Returns what went wrong, or null when it worked. */
+export async function answerRequest(requestId: string, invite: boolean): Promise<MeetupsError | null> {
+  try {
+    const { error } = invite
+      ? await supabase.rpc('accept_application', { p_application_id: requestId })
+      : await supabase.rpc('decline_application', { p_application_id: requestId });
     return error;
   } catch (error) {
     return { message: error instanceof Error ? error.message : String(error) };

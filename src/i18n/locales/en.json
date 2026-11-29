@@ -66,7 +66,29 @@
     "withdrawConfirm": "Withdraw",
     "mineEmpty": "Meetups you create will show up here.",
     "requestsEmpty": "Meetups you ask to join will show up here.",
-    "loadError": "Couldn't load your meetups. Check your internet connection and try again."
+    "loadError": "Couldn't load your meetups. Check your internet connection and try again.",
+    "requestsWithNew": "Requests, new: {{number}}"
+  },
+  "requests": {
+    "title": "Requests",
+    "group": "In the group: {{names}}",
+    "you": "you",
+    "youWithFriends": "you +{{number}}",
+    "full": "Group complete, no spots left",
+    "new": "New requests",
+    "empty": "No new requests yet.",
+    "invite": "Invite",
+    "noSpots": "No spots",
+    "decline": "Not this time",
+    "invited": "In the group",
+    "declined": "Answer sent: not this time",
+    "errors": {
+      "full": "There are no spots left in the group.",
+      "closed": "The meetup has already started or was cancelled.",
+      "gone": "This request was already answered or withdrawn."
+    },
+    "loadError": "Couldn't load the requests. Check your internet connection and try again.",
+    "missing": "Meetup not found."
   },
   "create": {
     "title": "New meetup",

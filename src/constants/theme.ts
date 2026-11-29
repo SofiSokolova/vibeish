@@ -131,6 +131,8 @@ export const Effects = {
       faded: 0.7,
       note: '#14102B08',
       tabGlow: '0 6px 16px #6A2CFF33',
+      /** A secondary button on a card, such as «Not this time». */
+      plain: { border: '#14102B26', background: '#14102B08', text: '#4A4466' },
       status: {
         pink: { text: '#C8148F', background: '#C8148F14' },
         cyan: { text: '#00788A', background: '#00B8D41A' },
@@ -184,6 +186,7 @@ export const Effects = {
       faded: 0.6,
       note: '#FFFFFF08',
       tabGlow: '0 0 16px #FF2BD655',
+      plain: { border: '#EFEAFF40', background: '#FFFFFF0D', text: '#CFC6EF' },
       status: {
         pink: { text: '#FF2BD6', background: '#FF2BD626' },
         cyan: { text: '#22F3FF', background: '#22F3FF14' },
