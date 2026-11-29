@@ -10,6 +10,8 @@ import { FeedBottomBar } from '@/components/feed-bottom-bar';
 import { FeedFilters } from '@/components/feed-filters';
 import { Icon, type IconName } from '@/components/icon';
 import { Logo } from '@/components/logo';
+import { RoundButton } from '@/components/round-button';
+import { SideMenu } from '@/components/side-menu';
 import { SentStatus, SwipeDeck } from '@/components/swipe-deck';
 import { ThemedText } from '@/components/themed-text';
 import { CITIES, type CitySlug } from '@/constants/cities';
@@ -28,6 +30,7 @@ export default function FeedScreen() {
   const insets = useSafeAreaInsets();
   const { profile } = useMyProfile();
   const [view, setView] = useState<FeedView>('feed');
+  const [menuOpen, setMenuOpen] = useState(false);
   const [now] = useState(() => new Date());
   // Until the feed loads real listings, development builds show the ones from the design.
   const [items] = useState<FeedItem[]>(() => (__DEV__ ? sampleListings(now) : []));
@@ -51,7 +54,10 @@ export default function FeedScreen() {
       <FeedBackdrop />
       <View style={styles.column}>
         <View style={styles.header}>
-          <Logo />
+          <View style={styles.headerStart}>
+            <RoundButton icon={ICONS.menu} label={t('menu.title')} onPress={() => setMenuOpen(true)} />
+            <Logo />
+          </View>
           <View style={styles.headerActions}>
             <HeaderButton icon={ICONS.search} label={t('feed.search')} />
             <HeaderButton icon={ICONS.notifications} label={t('feed.notifications')} />
@@ -98,6 +104,8 @@ export default function FeedScreen() {
 
         <FeedBottomBar />
       </View>
+
+      <SideMenu visible={menuOpen} onClose={() => setMenuOpen(false)} />
     </View>
   );
 }
@@ -154,6 +162,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingTop: Spacing.three,
     paddingHorizontal: 20,
+  },
+  headerStart: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   headerActions: {
     flexDirection: 'row',

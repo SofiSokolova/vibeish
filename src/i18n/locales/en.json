@@ -10,6 +10,9 @@
     "back": "Back",
     "close": "Close"
   },
+  "menu": {
+    "title": "Menu"
+  },
   "feed": {
     "title": "Feed",
     "search": "Search",

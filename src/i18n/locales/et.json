@@ -10,6 +10,9 @@
     "back": "Tagasi",
     "close": "Sulge"
   },
+  "menu": {
+    "title": "Menüü"
+  },
   "feed": {
     "title": "Voog",
     "search": "Otsing",

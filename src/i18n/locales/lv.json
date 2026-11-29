@@ -10,6 +10,9 @@
     "back": "Atpakaļ",
     "close": "Aizvērt"
   },
+  "menu": {
+    "title": "Izvēlne"
+  },
   "feed": {
     "title": "Plūsma",
     "search": "Meklēt",

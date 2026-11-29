@@ -37,4 +37,7 @@ export const ICONS = {
   settings: { ios: 'gearshape', android: 'settings', web: 'settings' },
   themeLight: { ios: 'sun.max', android: 'light_mode', web: 'light_mode' },
   themeDark: { ios: 'moon', android: 'dark_mode', web: 'dark_mode' },
+  // The feed's side menu.
+  menu: { ios: 'line.3.horizontal', android: 'menu', web: 'menu' },
+  signOut: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout', web: 'logout' },
 } satisfies Record<string, IconName>;

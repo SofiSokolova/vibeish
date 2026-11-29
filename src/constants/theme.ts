@@ -118,6 +118,8 @@ export const Effects = {
     /** The «+» in the feed's bottom bar. */
     create: { background: 'linear-gradient(135deg, #C8148F, #6A2CFF)', icon: '#FFFFFF' },
     bar: { background: '#FFFFFFCC', border: '#14102B14' },
+    /** The side menu that slides in over the feed, and the shade over the rest of the screen. */
+    menu: { background: '#FFFFFF', border: '#C8148F40', shadow: '10px 0 40px #6A2CFF26', backdrop: '#14102B66' },
   },
   dark: {
     screenGlow: 'radial-gradient(ellipse 90% 50% at 50% 0%, #2A0B4A 0%, #07060F 70%)',
@@ -154,6 +156,7 @@ export const Effects = {
     sent: { text: '#3DFF9A', background: '#00000000', glow: '#3DFF9A88' },
     create: { background: 'linear-gradient(135deg, #FF2BD6, #6A2CFF)', icon: '#FFFFFF' },
     bar: { background: '#07060FCC', border: '#22F3FF22' },
+    menu: { background: '#0D0B1D', border: '#FF2BD666', shadow: '10px 0 40px #FF2BD633', backdrop: '#000000A6' },
   },
 } as const;
 
