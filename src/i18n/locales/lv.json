@@ -7,7 +7,8 @@
     "profile": "Profils"
   },
   "nav": {
-    "back": "Atpakaļ"
+    "back": "Atpakaļ",
+    "close": "Aizvērt"
   },
   "feed": {
     "title": "Plūsma",
@@ -108,15 +109,12 @@
   },
   "profile": {
     "title": "Profils",
-    "language": "Lietotnes valoda",
-    "account": "Konts: {{email}}",
-    "signOut": "Iziet",
     "edit": "Rediģēt profilu",
     "about": "Par mani",
     "aboutEmpty": "Šeit vēl nekā nav.",
     "hobbies": "Hobiji",
-    "hobbiesEmpty": "Hobiji vēl nav izvēlēti.",
-    "settings": "Iestatījumi"
+    "editHobbies": "Mainīt hobijus",
+    "chooseHobbies": "Izvēlēties hobijus"
   },
   "editProfile": {
     "title": "Profila rediģēšana",
@@ -130,16 +128,30 @@
     "removePhotoConfirm": "Noņemt",
     "photoFailed": "Neizdevās augšupielādēt foto. Pamēģini citu.",
     "about": "Par tevi",
-    "aboutHint": "Daži vārdi par sevi: kas tev patīk un kādu kompāniju meklē.",
-    "hobbiesHint": "Atzīmē visus hobijus, kas tev patīk.",
-    "levelsHint": "Pieskaries hobijam, lai izvēlētos savu līmeni.",
-    "change": "Mainīt",
     "choose": "Izvēlēties",
     "changeLanguages": "Mainīt valodas",
-    "changeHobbies": "Mainīt hobijus",
-    "changeCity": "Mainīt pilsētu",
     "save": "Saglabāt",
-    "cancel": "Atcelt"
+    "photoHintLabel": "Kas redz foto",
+    "aboutPlaceholder": "Kas tev patīk un kādu kompāniju meklē"
+  },
+  "settings": {
+    "title": "Iestatījumi",
+    "general": "Vispārīgi",
+    "email": "E-pasts",
+    "language": "Lietotnes valoda",
+    "city": "Pilsēta",
+    "appearance": "Izskats",
+    "theme": "Tēma",
+    "themes": {
+      "light": "Gaiša",
+      "dark": "Tumša",
+      "system": "Sistēmas"
+    },
+    "safety": "Drošība",
+    "rules": "Kopienas noteikumi",
+    "signOut": "Iziet",
+    "version": "Vibeish {{version}}",
+    "saveCity": "Saglabāt"
   },
   "category": {
     "table_tennis": "Galda teniss",
@@ -194,10 +206,11 @@
   },
   "auth": {
     "tagline": "Friends with no benefits",
-    "intro": "Atrodi tuvumā kompāniju, ar ko spēlēt, pastaigāties un parunāties.",
+    "intro": "Galda teniss, galda spēles, skriešana: šķirsti tikšanās tuvumā un atrodi savējos.",
+    "adultsOnly": "Tikai 18+",
     "language": "Valoda",
+    "languageLabel": "Valoda: {{language}}. Mainīt",
     "email": "E-pasts",
-    "emailHint": "Mēs atsūtīsim tev pieteikšanās kodu. Parole nav vajadzīga.",
     "getCode": "Saņemt kodu",
     "codeSent": "Mēs nosūtījām kodu uz {{email}}. Vēstule var pienākt ne uzreiz, tāpēc pārbaudi arī surogātpasta mapi.",
     "code": "Kods no vēstules",
@@ -216,41 +229,48 @@
   "onboarding": {
     "progress": "{{step}}. solis no {{total}}",
     "signOut": "Iziet",
-    "about": {
-      "title": "Pirms sākam",
-      "birthDate": "Dzimšanas datums",
-      "day": "Diena",
-      "month": "Mēnesis",
-      "year": "Gads",
-      "birthDateHint": "Vibeish ir tikai pieaugušajiem. Tavu dzimšanas datumu neviens cits neredzēs.",
-      "rulesTitle": "Kopienas noteikumi",
-      "rules": {
+    "steps": {
+      "rules": "Noteikumi",
+      "profile": "Par tevi",
+      "hobbies": "Hobiji",
+      "city": "Pilsēta"
+    },
+    "rules": {
+      "title": "Daži noteikumi",
+      "intro": "Šeit tiekas dzīvē, tāpēc vispirms vienosimies par dažām lietām.",
+      "list": {
+        "adults": "Tikai pieaugušajiem: vecumu pārbaudām pēc dzimšanas datuma.",
         "respect": "Izturies ar cieņu pret citiem: nekādu apvainojumu, ņirgāšanās vai diskriminācijas.",
         "friendship": "Vibeish ir draudzībai un kopīgām nodarbēm. Bez reklāmas, surogātpasta un pārdošanas.",
         "safety": "Satiecies ļaužu pilnās vietās, īpaši pirmajā reizē.",
         "ai": "Tikšanās, profilus un ziņas pārbauda mākslīgais intelekts. Noteikumu pārkāpumi tiek paslēpti, un par atkārtotiem pārkāpumiem konts tiek bloķēts.",
         "report": "Ziņo par noteikumu pārkāpējiem un bloķē viņus."
       },
-      "accept": "Piekrītu noteikumiem",
-      "errors": {
-        "invalidDate": "Pārbaudi datumu: dienu, mēnesi un gadu.",
-        "underage": "Atvaino, Vibeish ir tikai tiem, kam ir vismaz 18 gadu."
-      }
+      "accept": "Piekrītu noteikumiem"
     },
     "profile": {
       "title": "Par tevi",
       "name": "Vārds",
+      "namePlaceholder": "Kā tevi sauc?",
       "nameHint": "Tas būs redzams tavā profilā un sarunās. Pietiek ar vārdu.",
+      "birthDate": "Dzimšanas datums",
+      "birthDateHintLabel": "Kas redz datumu",
+      "birthDateHint": "Vibeish ir tikai pieaugušajiem. Tavu dzimšanas datumu neviens cits neredzēs.",
+      "day": "Diena",
+      "month": "Mēnesis",
+      "year": "Gads",
       "languages": "Valodas, kurās runā",
       "languagesHint": "Citi tās redzēs. Izvēlies visas, kas der.",
       "errors": {
         "name": "Ieraksti savu vārdu.",
-        "languages": "Izvēlies vismaz vienu valodu."
+        "languages": "Izvēlies vismaz vienu valodu.",
+        "invalidDate": "Pārbaudi datumu: dienu, mēnesi un gadu.",
+        "underage": "Atvaino, Vibeish ir tikai tiem, kam ir vismaz 18 gadu."
       }
     },
     "hobbies": {
-      "title": "Ar ko tev patīk nodarboties?",
-      "body": "Pieskaries hobijam, lai norādītu savu līmeni: tā ir vieglāk atrast sava līmeņa kompāniju. Šo soli vari izlaist un pievienot hobijus vēlāk profilā.",
+      "title": "Tavi hobiji",
+      "body": "Atzīmē, ar ko gribi nodarboties.",
       "skip": "Pagaidām izlaist"
     },
     "city": {

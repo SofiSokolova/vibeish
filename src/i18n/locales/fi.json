@@ -7,7 +7,8 @@
     "profile": "Profiili"
   },
   "nav": {
-    "back": "Takaisin"
+    "back": "Takaisin",
+    "close": "Sulje"
   },
   "feed": {
     "title": "Syöte",
@@ -108,15 +109,12 @@
   },
   "profile": {
     "title": "Profiili",
-    "language": "Sovelluksen kieli",
-    "account": "Kirjautuneena: {{email}}",
-    "signOut": "Kirjaudu ulos",
     "edit": "Muokkaa profiilia",
     "about": "Minusta",
     "aboutEmpty": "Täällä ei ole vielä mitään.",
     "hobbies": "Harrastukset",
-    "hobbiesEmpty": "Harrastuksia ei ole vielä valittu.",
-    "settings": "Asetukset"
+    "editHobbies": "Muuta harrastuksia",
+    "chooseHobbies": "Valitse harrastukset"
   },
   "editProfile": {
     "title": "Profiilin muokkaus",
@@ -130,16 +128,30 @@
     "removePhotoConfirm": "Poista",
     "photoFailed": "Kuvan lataaminen ei onnistunut. Kokeile toista kuvaa.",
     "about": "Sinusta",
-    "aboutHint": "Muutama sana itsestäsi: mistä tykkäät ja millaista seuraa etsit.",
-    "hobbiesHint": "Valitse kaikki harrastukset, joista tykkäät.",
-    "levelsHint": "Napauta harrastusta ja valitse tasosi.",
-    "change": "Muuta",
     "choose": "Valitse",
     "changeLanguages": "Muuta kieliä",
-    "changeHobbies": "Muuta harrastuksia",
-    "changeCity": "Vaihda kaupunkia",
     "save": "Tallenna",
-    "cancel": "Peruuta"
+    "photoHintLabel": "Kuka näkee kuvan",
+    "aboutPlaceholder": "Mistä tykkäät ja millaista seuraa etsit"
+  },
+  "settings": {
+    "title": "Asetukset",
+    "general": "Yleiset",
+    "email": "Sähköposti",
+    "language": "Sovelluksen kieli",
+    "city": "Kaupunki",
+    "appearance": "Ulkoasu",
+    "theme": "Teema",
+    "themes": {
+      "light": "Vaalea",
+      "dark": "Tumma",
+      "system": "Järjestelmä"
+    },
+    "safety": "Turvallisuus",
+    "rules": "Yhteisön säännöt",
+    "signOut": "Kirjaudu ulos",
+    "version": "Vibeish {{version}}",
+    "saveCity": "Tallenna"
   },
   "category": {
     "table_tennis": "Pöytätennis",
@@ -194,10 +206,11 @@
   },
   "auth": {
     "tagline": "Friends with no benefits",
-    "intro": "Löydä läheltäsi seuraa pelaamiseen, kävelyyn ja juttelemiseen.",
+    "intro": "Pöytätennis, lautapelit, lenkit: selaa lähellä olevia tapaamisia ja löydä omat ihmisesi.",
+    "adultsOnly": "Vain 18+",
     "language": "Kieli",
+    "languageLabel": "Kieli: {{language}}. Vaihda",
     "email": "Sähköposti",
-    "emailHint": "Lähetämme sinulle kirjautumiskoodin. Salasanaa ei tarvita.",
     "getCode": "Lähetä koodi",
     "codeSent": "Lähetimme koodin osoitteeseen {{email}}. Viestin saapuminen voi kestää hetken, joten katso myös roskapostikansio.",
     "code": "Koodi viestistä",
@@ -216,41 +229,48 @@
   "onboarding": {
     "progress": "Vaihe {{step}}/{{total}}",
     "signOut": "Kirjaudu ulos",
-    "about": {
-      "title": "Ennen kuin aloitetaan",
-      "birthDate": "Syntymäaika",
-      "day": "Päivä",
-      "month": "Kuukausi",
-      "year": "Vuosi",
-      "birthDateHint": "Vibeish on vain aikuisille. Kukaan muu ei näe syntymäaikaasi.",
-      "rulesTitle": "Yhteisön säännöt",
-      "rules": {
+    "steps": {
+      "rules": "Säännöt",
+      "profile": "Sinusta",
+      "hobbies": "Harrastukset",
+      "city": "Kaupunki"
+    },
+    "rules": {
+      "title": "Pari sääntöä",
+      "intro": "Täällä tavataan oikeasti, joten sovitaan ensin muutamasta asiasta.",
+      "list": {
+        "adults": "Vain aikuisille: tarkistamme iän syntymäajasta.",
         "respect": "Kunnioita muita: ei loukkauksia, kiusaamista eikä syrjintää.",
         "friendship": "Vibeish on ystävyyttä ja yhteistä tekemistä varten. Ei mainoksia, roskapostia eikä myyntiä.",
         "safety": "Tapaa vilkkailla julkisilla paikoilla, varsinkin ensimmäisellä kerralla.",
         "ai": "Tekoäly tarkistaa tapaamiset, profiilit ja viestit. Sääntöjä rikkova sisältö piilotetaan, ja toistuvista rikkeistä tili estetään.",
         "report": "Ilmoita sääntöjen rikkojista ja estä heidät."
       },
-      "accept": "Hyväksyn säännöt",
-      "errors": {
-        "invalidDate": "Tarkista päivämäärä: päivä, kuukausi ja vuosi.",
-        "underage": "Valitettavasti Vibeish on vain 18 vuotta täyttäneille."
-      }
+      "accept": "Hyväksyn säännöt"
     },
     "profile": {
       "title": "Sinusta",
       "name": "Nimi",
+      "namePlaceholder": "Mikä sinun nimesi on?",
       "nameHint": "Näkyy profiilissasi ja keskusteluissa. Etunimi riittää.",
+      "birthDate": "Syntymäaika",
+      "birthDateHintLabel": "Kuka näkee päivämäärän",
+      "birthDateHint": "Vibeish on vain aikuisille. Kukaan muu ei näe syntymäaikaasi.",
+      "day": "Päivä",
+      "month": "Kuukausi",
+      "year": "Vuosi",
       "languages": "Kielet, joita puhut",
       "languagesHint": "Muut näkevät ne. Valitse kaikki sopivat.",
       "errors": {
         "name": "Kirjoita nimesi.",
-        "languages": "Valitse vähintään yksi kieli."
+        "languages": "Valitse vähintään yksi kieli.",
+        "invalidDate": "Tarkista päivämäärä: päivä, kuukausi ja vuosi.",
+        "underage": "Valitettavasti Vibeish on vain 18 vuotta täyttäneille."
       }
     },
     "hobbies": {
-      "title": "Mitä tykkäät tehdä?",
-      "body": "Napauta harrastusta ja lisää tasosi: niin löydät helpommin samantasoista seuraa. Voit ohittaa tämän vaiheen ja lisätä harrastukset myöhemmin profiilissasi.",
+      "title": "Harrastuksesi",
+      "body": "Valitse, mitä haluaisit tehdä.",
       "skip": "Ohita toistaiseksi"
     },
     "city": {

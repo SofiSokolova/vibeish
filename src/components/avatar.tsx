@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { useTheme } from '@/hooks/use-theme';
+import { useEffects, useTheme } from '@/hooks/use-theme';
 import { usePhotoUrl } from '@/lib/avatar';
 
 type AvatarProps = {
@@ -57,7 +57,31 @@ export function Avatar({ path, name, size, previewUri, tint }: AvatarProps) {
   );
 }
 
+/** How thick the gradient ring is. */
+const RING = 3;
+
+/** A profile photo in the glowing gradient ring of the profile screen, with the letter on a plain circle. */
+export function RingedAvatar(props: Omit<AvatarProps, 'tint'>) {
+  const theme = useTheme();
+  const fx = useEffects();
+  const plain = `linear-gradient(${theme.backgroundElement}, ${theme.backgroundElement})`;
+
+  return (
+    <View
+      aria-hidden
+      style={[
+        styles.ring,
+        { borderRadius: props.size / 2 + RING, backgroundImage: fx.avatarRing.background, boxShadow: fx.avatarRing.shadow },
+      ]}>
+      <Avatar {...props} tint={{ background: plain, text: theme.text }} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  ring: {
+    padding: RING,
+  },
   circle: {
     alignItems: 'center',
     justifyContent: 'center',

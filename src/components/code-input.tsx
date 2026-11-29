@@ -57,7 +57,7 @@ export function CodeInput({
                     borderColor: error
                       ? theme.danger
                       : focused && index === activeIndex
-                        ? theme.text
+                        ? theme.picked
                         : theme.backgroundElement,
                   },
                 ]}>

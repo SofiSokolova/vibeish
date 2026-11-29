@@ -20,6 +20,11 @@ export const ICONS = {
   hobby: { ios: 'sparkles', android: 'interests', web: 'interests' },
   nah: { ios: 'xmark', android: 'close', web: 'close' },
   vibe: { ios: 'bolt.fill', android: 'bolt', web: 'bolt' },
+  language: { ios: 'globe', android: 'language', web: 'language' },
+  // The community rules in onboarding.
+  respect: { ios: 'heart', android: 'favorite', web: 'favorite' },
+  moderation: { ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' },
+  report: { ios: 'flag', android: 'flag', web: 'flag' },
   // The create form.
   edit: { ios: 'pencil', android: 'edit', web: 'edit' },
   calendar: { ios: 'calendar', android: 'calendar_today', web: 'calendar_today' },
@@ -27,4 +32,9 @@ export const ICONS = {
   minus: { ios: 'minus', android: 'remove', web: 'remove' },
   person: { ios: 'person.fill', android: 'person', web: 'person' },
   check: { ios: 'checkmark', android: 'check', web: 'check' },
+  // Headers, the profile and settings.
+  close: { ios: 'xmark', android: 'close', web: 'close' },
+  settings: { ios: 'gearshape', android: 'settings', web: 'settings' },
+  themeLight: { ios: 'sun.max', android: 'light_mode', web: 'light_mode' },
+  themeDark: { ios: 'moon', android: 'dark_mode', web: 'dark_mode' },
 } satisfies Record<string, IconName>;

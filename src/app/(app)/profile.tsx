@@ -1,46 +1,48 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { Avatar } from '@/components/avatar';
+import { RingedAvatar } from '@/components/avatar';
 import { Button } from '@/components/button';
-import { HobbyTags } from '@/components/hobby-picker';
-import { LanguagePicker } from '@/components/language-picker';
+import { Dialog } from '@/components/dialog';
+import { ChooseButton, EditButton, FieldError } from '@/components/form-controls';
+import { HobbyPicker } from '@/components/hobby-picker';
+import { Icon } from '@/components/icon';
+import { PillButton } from '@/components/pill-button';
+import { RoundButton } from '@/components/round-button';
 import { Screen } from '@/components/screen';
+import { SectionHeader } from '@/components/section-header';
 import { ThemedText } from '@/components/themed-text';
+import { ICONS } from '@/constants/icons';
 import { spokenLanguageNames } from '@/constants/languages';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { useAuth } from '@/lib/auth';
-import { useMyProfile, type MyProfile } from '@/lib/my-profile';
+import { isNetworkFailure } from '@/lib/auth-errors';
+import { sameHobbies, type HobbyChoices } from '@/lib/hobbies';
+import { profileFields, useMyProfile, type MyProfile } from '@/lib/my-profile';
 
-/** The signed-in person's profile as others will see it, then the app's settings. */
+const AVATAR_SIZE = 96;
+
+/**
+ * The signed-in person's profile as others see it, as in the design. The hobbies change right
+ * here; the rest changes in the editor, and the gear opens settings.
+ */
 export default function ProfileScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { session, signOut } = useAuth();
   const { profile, status, reload } = useMyProfile();
-  const [signingOut, setSigningOut] = useState(false);
-  const [signOutFailed, setSignOutFailed] = useState(false);
-  const email = session?.user.email;
-
-  async function handleSignOut() {
-    setSigningOut(true);
-    setSignOutFailed(false);
-    // On success the root layout closes this screen and opens sign-in.
-    if (!(await signOut())) {
-      setSigningOut(false);
-      setSignOutFailed(true);
-    }
-  }
 
   return (
-    <Screen back title={t('profile.title')}>
+    <Screen
+      back
+      centerTitle
+      title={t('profile.title')}
+      action={<RoundButton icon={ICONS.settings} label={t('settings.title')} onPress={() => router.push('/settings')} />}>
       {profile ? (
         <ProfileDetails profile={profile} />
       ) : status === 'error' ? (
-        <View style={styles.group}>
+        <View style={styles.section}>
           <ThemedText type="smallBold">{t('loadError.title')}</ThemedText>
           <ThemedText themeColor="textSecondary">{t('loadError.body')}</ThemedText>
           <Button title={t('loadError.retry')} variant="secondary" onPress={reload} />
@@ -48,96 +50,133 @@ export default function ProfileScreen() {
       ) : (
         <ActivityIndicator color={theme.textSecondary} style={styles.loading} />
       )}
-
-      <View style={[styles.section, styles.settings]}>
-        <ThemedText style={styles.sectionTitle}>{t('profile.settings')}</ThemedText>
-        <LanguagePicker label={t('profile.language')} />
-        <View style={styles.group}>
-          {email ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              {t('profile.account', { email })}
-            </ThemedText>
-          ) : null}
-          <Button
-            title={t('profile.signOut')}
-            variant="secondary"
-            loading={signingOut}
-            onPress={() => void handleSignOut()}
-          />
-          {signOutFailed ? (
-            <ThemedText type="small" themeColor="danger" accessibilityLiveRegion="polite">
-              {t('common.errors.network')}
-            </ThemedText>
-          ) : null}
-        </View>
-      </View>
     </Screen>
   );
 }
 
 function ProfileDetails({ profile }: { profile: MyProfile }) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const city = profile.homeCity ? t(`city.${profile.homeCity}`) : profile.requestedCity;
-  const languages = spokenLanguageNames(profile.languages).join(', ');
+  const where = [city, spokenLanguageNames(profile.languages).join(', ')].filter(Boolean).join(' · ');
+
+  return (
+    <>
+      <View style={styles.top}>
+        <RingedAvatar path={profile.avatarPath} name={profile.displayName} size={AVATAR_SIZE} />
+        <ThemedText role="heading" style={styles.name}>
+          {profile.displayName}
+        </ThemedText>
+        {where ? (
+          <View style={styles.where}>
+            <Icon name={ICONS.place} color={theme.picked} size={16} />
+            <ThemedText themeColor="textSecondary" style={styles.whereText}>
+              {where}
+            </ThemedText>
+          </View>
+        ) : null}
+        <PillButton title={t('profile.edit')} onPress={() => router.push('/edit-profile')} />
+      </View>
+
+      <View style={styles.section}>
+        <SectionHeader title={t('profile.about')} />
+        <ThemedText themeColor={profile.bio ? 'text' : 'textSecondary'} style={styles.about}>
+          {profile.bio || t('profile.aboutEmpty')}
+        </ThemedText>
+      </View>
+
+      <ProfileHobbies profile={profile} />
+    </>
+  );
+}
+
+type SaveErrorKey = 'common.errors.network' | 'common.errors.generic';
+
+/**
+ * The hobbies, saved as soon as they change: the pencil opens every hobby in a dialog, and a
+ * press on a hobby opens its level card, as in the profile editor before.
+ */
+function ProfileHobbies({ profile }: { profile: MyProfile }) {
+  const { t } = useTranslation();
+  const { save } = useMyProfile();
+  // A change shows at once and stays until it is saved; a failed save brings the saved hobbies back.
+  const [pending, setPending] = useState<HobbyChoices | null>(null);
+  // What is ticked in the dialog while it is open.
+  const [draft, setDraft] = useState<HobbyChoices | null>(null);
+  const [error, setError] = useState<SaveErrorKey | null>(null);
+  const lastSave = useRef(0);
+  const hobbies = pending ?? profile.hobbies;
+  const hasHobbies = Object.keys(hobbies).length > 0;
+
+  async function saveHobbies(next: HobbyChoices) {
+    const attempt = ++lastSave.current;
+    setPending(next);
+    setError(null);
+    const saveError = await save({ ...profileFields(profile), hobbies: next });
+    // When changes come quickly one after another, the last one decides what shows.
+    if (attempt !== lastSave.current) return;
+    setPending(null);
+    if (saveError) setError(isNetworkFailure(saveError) ? 'common.errors.network' : 'common.errors.generic');
+  }
+
+  function closeDialog() {
+    if (draft && !sameHobbies(draft, hobbies)) void saveHobbies(draft);
+    setDraft(null);
+  }
 
   return (
     <View style={styles.section}>
-      <View style={styles.header}>
-        <Avatar path={profile.avatarPath} name={profile.displayName} size={72} />
-        <View style={styles.headerText}>
-          <ThemedText style={styles.name}>{profile.displayName}</ThemedText>
-          <ThemedText themeColor="textSecondary">{[city, languages].filter(Boolean).join(' · ')}</ThemedText>
-        </View>
-      </View>
+      <SectionHeader
+        title={t('profile.hobbies')}
+        action={hasHobbies ? <EditButton label={t('profile.editHobbies')} onPress={() => setDraft(hobbies)} /> : null}
+      />
+      {hasHobbies ? (
+        <HobbyPicker mode="levels" legend={false} value={hobbies} onChange={(next) => void saveHobbies(next)} />
+      ) : (
+        <ChooseButton label={t('profile.chooseHobbies')} onPress={() => setDraft(hobbies)} />
+      )}
+      <FieldError error={error ? t(error) : null} />
 
-      <View style={styles.group}>
-        <ThemedText type="smallBold">{t('profile.about')}</ThemedText>
-        <ThemedText themeColor={profile.bio ? 'text' : 'textSecondary'}>{profile.bio || t('profile.aboutEmpty')}</ThemedText>
-      </View>
-
-      <View style={styles.group}>
-        <ThemedText type="smallBold">{t('profile.hobbies')}</ThemedText>
-        {Object.keys(profile.hobbies).length > 0 ? (
-          <HobbyTags hobbies={profile.hobbies} />
-        ) : (
-          <ThemedText themeColor="textSecondary">{t('profile.hobbiesEmpty')}</ThemedText>
-        )}
-      </View>
-
-      <Button title={t('profile.edit')} variant="secondary" onPress={() => router.push('/edit-profile')} />
+      <Dialog visible={draft !== null} title={t('profile.hobbies')} closeLabel={t('common.done')} onClose={closeDialog}>
+        <HobbyPicker mode="toggle" value={draft ?? {}} onChange={setDraft} />
+      </Dialog>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  section: {
-    gap: Spacing.three,
-  },
-  settings: {
-    marginTop: Spacing.four,
-  },
-  group: {
-    gap: Spacing.two,
-  },
-  header: {
-    flexDirection: 'row',
+  top: {
     alignItems: 'center',
-    gap: Spacing.three,
-  },
-  headerText: {
-    flex: 1,
+    gap: 10,
+    marginBottom: Spacing.two,
   },
   name: {
-    fontSize: 24,
+    marginTop: Spacing.one,
+    fontSize: 26,
     lineHeight: 32,
-    fontWeight: 600,
+    fontWeight: 800,
+    textAlign: 'center',
   },
-  sectionTitle: {
-    fontSize: 20,
-    lineHeight: 28,
-    fontWeight: 600,
+  where: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: Spacing.one,
+  },
+  whereText: {
+    flexShrink: 1,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  section: {
+    gap: 10,
+  },
+  about: {
+    fontSize: 15,
+    lineHeight: 23,
   },
   loading: {
-    alignSelf: 'flex-start',
+    alignSelf: 'center',
   },
 });

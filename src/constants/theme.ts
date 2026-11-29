@@ -102,6 +102,8 @@ export const Effects = {
       next: { background: '#FFFFFF80', border: '#FFFFFF', opacity: 1 },
     },
     author: { background: 'linear-gradient(135deg, #C8148F, #6A2CFF)', text: '#FFFFFF', shadow: undefined },
+    /** The gradient ring around a profile photo, as on the profile screen. */
+    avatarRing: { background: 'linear-gradient(135deg, #C8148F, #00B8D4)', shadow: '0 0 24px #C8148F33' },
     /** Filled skill level dots glow at night. */
     dotGlow: false,
     nah: { background: '#FFFFFFCC', border: '#FFFFFF', shadow: '0 10px 24px #14102B1F', icon: '#14102B', label: '#14102B' },
@@ -139,6 +141,7 @@ export const Effects = {
       next: { background: '#0D0B1D', border: '#22F3FF44', opacity: 0.6 },
     },
     author: { background: 'linear-gradient(#22F3FF, #22F3FF)', text: '#07060F', shadow: '0 0 14px #22F3FF88' },
+    avatarRing: { background: 'linear-gradient(135deg, #FF2BD6, #22F3FF)', shadow: '0 0 30px #FF2BD655' },
     dotGlow: true,
     nah: { background: '#FFFFFF0D', border: '#EFEAFF66', shadow: undefined, icon: '#EFEAFF', label: '#EFEAFF' },
     vibe: {

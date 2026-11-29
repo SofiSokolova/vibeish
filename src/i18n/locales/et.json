@@ -7,7 +7,8 @@
     "profile": "Profiil"
   },
   "nav": {
-    "back": "Tagasi"
+    "back": "Tagasi",
+    "close": "Sulge"
   },
   "feed": {
     "title": "Voog",
@@ -108,15 +109,12 @@
   },
   "profile": {
     "title": "Profiil",
-    "language": "Rakenduse keel",
-    "account": "Konto: {{email}}",
-    "signOut": "Logi välja",
     "edit": "Muuda profiili",
     "about": "Minust",
     "aboutEmpty": "Siin pole veel midagi.",
     "hobbies": "Hobid",
-    "hobbiesEmpty": "Hobisid pole veel valitud.",
-    "settings": "Seaded"
+    "editHobbies": "Muuda hobisid",
+    "chooseHobbies": "Vali hobid"
   },
   "editProfile": {
     "title": "Profiili muutmine",
@@ -130,16 +128,30 @@
     "removePhotoConfirm": "Eemalda",
     "photoFailed": "Fotot ei õnnestunud üles laadida. Proovi mõnda teist.",
     "about": "Sinust",
-    "aboutHint": "Paar sõna endast: mis sulle meeldib ja millist seltskonda otsid.",
-    "hobbiesHint": "Märgi kõik hobid, mis sulle meeldivad.",
-    "levelsHint": "Puuduta hobi, et valida oma tase.",
-    "change": "Muuda",
     "choose": "Vali",
     "changeLanguages": "Muuda keeli",
-    "changeHobbies": "Muuda hobisid",
-    "changeCity": "Muuda linna",
     "save": "Salvesta",
-    "cancel": "Tühista"
+    "photoHintLabel": "Kes fotot näeb",
+    "aboutPlaceholder": "Mis sulle meeldib ja millist seltskonda otsid"
+  },
+  "settings": {
+    "title": "Seaded",
+    "general": "Üldine",
+    "email": "E-post",
+    "language": "Rakenduse keel",
+    "city": "Linn",
+    "appearance": "Välimus",
+    "theme": "Teema",
+    "themes": {
+      "light": "Hele",
+      "dark": "Tume",
+      "system": "Süsteemi"
+    },
+    "safety": "Turvalisus",
+    "rules": "Kogukonna reeglid",
+    "signOut": "Logi välja",
+    "version": "Vibeish {{version}}",
+    "saveCity": "Salvesta"
   },
   "category": {
     "table_tennis": "Lauatennis",
@@ -194,10 +206,11 @@
   },
   "auth": {
     "tagline": "Friends with no benefits",
-    "intro": "Leia lähedalt seltskonda, kellega mängida, jalutada ja juttu ajada.",
+    "intro": "Lauatennis, lauamängud, jooksud: sirvi lähedal toimuvaid kohtumisi ja leia oma inimesed.",
+    "adultsOnly": "Ainult 18+",
     "language": "Keel",
+    "languageLabel": "Keel: {{language}}. Muuda",
     "email": "E-post",
-    "emailHint": "Saadame sulle sisselogimiseks koodi. Parooli pole vaja.",
     "getCode": "Saada kood",
     "codeSent": "Saatsime koodi aadressile {{email}}. Kirja saabumine võib võtta minuti, vaata ka rämpsposti kausta.",
     "code": "Kood kirjast",
@@ -216,41 +229,48 @@
   "onboarding": {
     "progress": "Samm {{step}}/{{total}}",
     "signOut": "Logi välja",
-    "about": {
-      "title": "Enne alustamist",
-      "birthDate": "Sünnikuupäev",
-      "day": "Päev",
-      "month": "Kuu",
-      "year": "Aasta",
-      "birthDateHint": "Vibeish on ainult täiskasvanutele. Sinu sünnikuupäeva ei näe keegi teine.",
-      "rulesTitle": "Kogukonna reeglid",
-      "rules": {
+    "steps": {
+      "rules": "Reeglid",
+      "profile": "Sinust",
+      "hobbies": "Hobid",
+      "city": "Linn"
+    },
+    "rules": {
+      "title": "Paar reeglit",
+      "intro": "Siin kohtutakse päriselus, seega lepime kõigepealt mõnes asjas kokku.",
+      "list": {
+        "adults": "Ainult täiskasvanutele: vanust kontrollime sünnikuupäeva järgi.",
         "respect": "Austa teisi: ei mingit solvamist, kiusamist ega diskrimineerimist.",
         "friendship": "Vibeish on sõpruse ja ühiste tegevuste jaoks. Ilma reklaami, rämpsposti ja müügita.",
         "safety": "Kohtu rahvarohketes kohtades, eriti esimesel korral.",
         "ai": "Kohtumisi, profiile ja sõnumeid kontrollib tehisintellekt. Reegleid rikkuv sisu peidetakse ja korduvate rikkumiste eest konto blokeeritakse.",
         "report": "Teata reeglite rikkujatest ja blokeeri neid."
       },
-      "accept": "Nõustun reeglitega",
-      "errors": {
-        "invalidDate": "Kontrolli kuupäeva: päev, kuu ja aasta.",
-        "underage": "Vabandust, Vibeish on ainult vähemalt 18-aastastele."
-      }
+      "accept": "Nõustun reeglitega"
     },
     "profile": {
       "title": "Sinust",
       "name": "Nimi",
+      "namePlaceholder": "Mis su nimi on?",
       "nameHint": "Seda näevad teised sinu profiilis ja vestlustes. Eesnimest piisab.",
+      "birthDate": "Sünnikuupäev",
+      "birthDateHintLabel": "Kes kuupäeva näeb",
+      "birthDateHint": "Vibeish on ainult täiskasvanutele. Sinu sünnikuupäeva ei näe keegi teine.",
+      "day": "Päev",
+      "month": "Kuu",
+      "year": "Aasta",
       "languages": "Keeled, mida räägid",
       "languagesHint": "Teised näevad neid. Vali kõik sobivad.",
       "errors": {
         "name": "Kirjuta oma nimi.",
-        "languages": "Vali vähemalt üks keel."
+        "languages": "Vali vähemalt üks keel.",
+        "invalidDate": "Kontrolli kuupäeva: päev, kuu ja aasta.",
+        "underage": "Vabandust, Vibeish on ainult vähemalt 18-aastastele."
       }
     },
     "hobbies": {
-      "title": "Mida sulle meeldib teha?",
-      "body": "Puuduta hobi, et lisada oma tase: nii on lihtsam leida omal tasemel seltskonda. Võid selle sammu vahele jätta ja hobid hiljem profiilis lisada.",
+      "title": "Sinu hobid",
+      "body": "Märgi, millega tahaksid tegeleda.",
       "skip": "Jäta praegu vahele"
     },
     "city": {

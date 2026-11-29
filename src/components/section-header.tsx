@@ -1,38 +1,22 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
-type SectionHeaderProps = {
-  title: string;
-  /** A small action on the right, such as "Change". */
-  action?: {
-    label: string;
-    /** A fuller name for screen readers, such as "Change languages". */
-    accessibilityLabel?: string;
-    onPress: () => void;
-  };
-};
+/**
+ * A section's small uppercase title, as on the profile and in settings, with an optional
+ * button at the other end of the line, such as a pencil.
+ */
+export function SectionHeader({ title, action }: { title: string; action?: ReactNode }) {
+  const theme = useTheme();
 
-/** A section's title, with an optional action at the other end of the line. */
-export function SectionHeader({ title, action }: SectionHeaderProps) {
   return (
-    <View style={styles.row}>
-      <ThemedText type="smallBold" style={styles.title}>
+    <View style={[styles.row, action ? styles.withAction : null]}>
+      <ThemedText role="heading" style={[styles.title, { color: theme.textSecondary }]}>
         {title}
       </ThemedText>
-      {action ? (
-        <Pressable
-          role="button"
-          aria-label={action.accessibilityLabel ?? action.label}
-          onPress={action.onPress}
-          hitSlop={Spacing.two}
-          style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-          <ThemedText type="small" style={styles.actionText}>
-            {action.label}
-          </ThemedText>
-        </Pressable>
-      ) : null}
+      {action}
     </View>
   );
 }
@@ -41,19 +25,18 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
+    justifyContent: 'space-between',
+  },
+  // A 44-point button would make the line taller than the title; the line keeps the title's height.
+  withAction: {
+    marginVertical: -12,
   },
   title: {
-    flex: 1,
-  },
-  action: {
-    minHeight: 32,
-    justifyContent: 'center',
-  },
-  actionText: {
-    textDecorationLine: 'underline',
-  },
-  pressed: {
-    opacity: 0.7,
+    flexShrink: 1,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: 800,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
   },
 });

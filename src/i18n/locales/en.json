@@ -7,7 +7,8 @@
     "profile": "Profile"
   },
   "nav": {
-    "back": "Back"
+    "back": "Back",
+    "close": "Close"
   },
   "feed": {
     "title": "Feed",
@@ -108,15 +109,12 @@
   },
   "profile": {
     "title": "Profile",
-    "language": "App language",
-    "account": "Signed in as {{email}}",
-    "signOut": "Sign out",
     "edit": "Edit profile",
     "about": "About me",
     "aboutEmpty": "Nothing here yet.",
     "hobbies": "Hobbies",
-    "hobbiesEmpty": "No hobbies chosen yet.",
-    "settings": "Settings"
+    "editHobbies": "Change hobbies",
+    "chooseHobbies": "Choose hobbies"
   },
   "editProfile": {
     "title": "Edit profile",
@@ -130,16 +128,30 @@
     "removePhotoConfirm": "Remove",
     "photoFailed": "Couldn't upload the photo. Try another one.",
     "about": "About you",
-    "aboutHint": "A few words about yourself: what you enjoy and what company you are looking for.",
-    "hobbiesHint": "Pick every hobby you enjoy.",
-    "levelsHint": "Tap a hobby to set your level.",
-    "change": "Change",
     "choose": "Choose",
     "changeLanguages": "Change languages",
-    "changeHobbies": "Change hobbies",
-    "changeCity": "Change city",
     "save": "Save",
-    "cancel": "Cancel"
+    "photoHintLabel": "Who sees the photo",
+    "aboutPlaceholder": "What you enjoy and what company you're looking for"
+  },
+  "settings": {
+    "title": "Settings",
+    "general": "General",
+    "email": "Email",
+    "language": "App language",
+    "city": "City",
+    "appearance": "Appearance",
+    "theme": "Theme",
+    "themes": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "safety": "Safety",
+    "rules": "Community rules",
+    "signOut": "Sign out",
+    "version": "Vibeish {{version}}",
+    "saveCity": "Save"
   },
   "category": {
     "table_tennis": "Table tennis",
@@ -194,10 +206,11 @@
   },
   "auth": {
     "tagline": "Friends with no benefits",
-    "intro": "Find people nearby to play, walk and talk with.",
+    "intro": "Table tennis, board games, runs: swipe through meetups nearby and find your people.",
+    "adultsOnly": "18+ only",
     "language": "Language",
+    "languageLabel": "Language: {{language}}. Change",
     "email": "Email",
-    "emailHint": "We'll send you a code to sign in. No password needed.",
     "getCode": "Get a code",
     "codeSent": "We sent a code to {{email}}. It can take a minute to arrive, so check your spam folder too.",
     "code": "Code from the email",
@@ -216,41 +229,48 @@
   "onboarding": {
     "progress": "Step {{step}} of {{total}}",
     "signOut": "Sign out",
-    "about": {
-      "title": "Before we start",
-      "birthDate": "Date of birth",
-      "day": "Day",
-      "month": "Month",
-      "year": "Year",
-      "birthDateHint": "Vibeish is only for adults. Nobody else will see your date of birth.",
-      "rulesTitle": "Community rules",
-      "rules": {
+    "steps": {
+      "rules": "Rules",
+      "profile": "About you",
+      "hobbies": "Hobbies",
+      "city": "City"
+    },
+    "rules": {
+      "title": "A few rules",
+      "intro": "People meet here in real life, so let's agree on a few things first.",
+      "list": {
+        "adults": "Adults only: we check your age by your date of birth.",
         "respect": "Respect others: no insults, bullying or discrimination.",
         "friendship": "Vibeish is for friendship and shared activities. No ads, spam or selling.",
         "safety": "Meet in busy public places, especially the first time.",
         "ai": "AI checks meetups, profiles and messages. Anything that breaks the rules is hidden, and repeat offenders get their account blocked.",
         "report": "Report and block anyone who breaks the rules."
       },
-      "accept": "I accept the rules",
-      "errors": {
-        "invalidDate": "Check the date: day, month and year.",
-        "underage": "Sorry, Vibeish is only for people aged 18 and over."
-      }
+      "accept": "I accept the rules"
     },
     "profile": {
       "title": "About you",
       "name": "Name",
+      "namePlaceholder": "What's your name?",
       "nameHint": "Shown on your profile and in chats. A first name is enough.",
+      "birthDate": "Date of birth",
+      "birthDateHintLabel": "Who sees the date",
+      "birthDateHint": "Vibeish is only for adults. Nobody else will see your date of birth.",
+      "day": "Day",
+      "month": "Month",
+      "year": "Year",
       "languages": "Languages you speak",
       "languagesHint": "Others will see them. Choose all that fit.",
       "errors": {
         "name": "Enter your name.",
-        "languages": "Choose at least one language."
+        "languages": "Choose at least one language.",
+        "invalidDate": "Check the date: day, month and year.",
+        "underage": "Sorry, Vibeish is only for people aged 18 and over."
       }
     },
     "hobbies": {
-      "title": "What do you love doing?",
-      "body": "Tap a hobby to add your level: it helps you find people at a similar level. You can skip this step and add hobbies later in your profile.",
+      "title": "Your hobbies",
+      "body": "Pick what you'd like to do.",
       "skip": "Skip for now"
     },
     "city": {

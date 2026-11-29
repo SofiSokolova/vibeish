@@ -24,6 +24,18 @@ export type MyProfile = {
 /** What the profile form saves: everything but the photo, which is saved on its own. */
 export type ProfileFields = Omit<MyProfile, 'avatarPath'>;
 
+/** What the profile form would save as things are now: the start for saving a single change. */
+export function profileFields(profile: MyProfile): ProfileFields {
+  return {
+    displayName: profile.displayName,
+    bio: profile.bio,
+    languages: profile.languages,
+    homeCity: profile.homeCity,
+    requestedCity: profile.requestedCity,
+    hobbies: profile.hobbies,
+  };
+}
+
 /** Something that went wrong while saving, with a code for database errors. */
 export type SaveError = { message: string; code?: string };
 

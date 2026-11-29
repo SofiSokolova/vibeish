@@ -1,40 +1,45 @@
-import { useEffect, useRef, useState, type Ref } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BackHandler,
+  ScrollView,
   StyleSheet,
   TextInput,
   View,
   type TextInputInstance,
   type TextInputProps,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { CommunityRules } from '@/components/community-rules';
 import { CityPicker, OTHER_CITY, type CityChoice } from '@/components/city-picker';
+import { Dialog } from '@/components/dialog';
+import { FieldError, HintButton, PickedValues } from '@/components/form-controls';
 import { HobbyPicker } from '@/components/hobby-picker';
-import { Screen } from '@/components/screen';
+import { RoundButton } from '@/components/round-button';
 import { SpokenLanguagePicker } from '@/components/spoken-language-picker';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
-import { Fonts, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { ICONS } from '@/constants/icons';
+import { spokenLanguageNames } from '@/constants/languages';
+import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useEffects, useTheme } from '@/hooks/use-theme';
 import { currentLanguage } from '@/i18n';
 import { useAuth } from '@/lib/auth';
 import { isNetworkFailure } from '@/lib/auth-errors';
 import { toInterestRows, type HobbyChoices } from '@/lib/hobbies';
 import { supabase } from '@/lib/supabase';
 
-const STEPS = ['about', 'profile', 'hobbies', 'city'] as const;
+const STEPS = ['rules', 'profile', 'hobbies', 'city'] as const;
 type Step = (typeof STEPS)[number];
-
-const RULES = ['respect', 'friendship', 'safety', 'ai', 'report'] as const;
 
 const ADULT_AGE = 18;
 const MAX_AGE = 120;
 
 type ErrorKey =
-  | 'onboarding.about.errors.invalidDate'
-  | 'onboarding.about.errors.underage'
+  | 'onboarding.profile.errors.invalidDate'
+  | 'onboarding.profile.errors.underage'
   | 'onboarding.profile.errors.name'
   | 'onboarding.profile.errors.languages'
   | 'onboarding.city.errors.city'
@@ -43,32 +48,37 @@ type ErrorKey =
   | 'common.errors.generic';
 
 /**
- * Four steps after the first sign-in: date of birth and the rules, name and languages,
- * hobbies with their levels (people may skip this one and add hobbies later), then the
- * city. The profile and its hobbies are created only at the end, by complete_onboarding().
+ * Four steps after the first sign-in, as in the design: the rules, then name, date of birth
+ * and languages, then hobbies with their levels (people may skip this one), then the city.
+ * The profile and its hobbies are created only at the end, by complete_onboarding().
  */
 export default function OnboardingScreen() {
   const { t } = useTranslation();
   const { markProfileComplete, signOut } = useAuth();
 
-  const [step, setStep] = useState<Step>('about');
+  const [step, setStep] = useState<Step>('rules');
+  const [name, setName] = useState('');
   const [day, setDay] = useState('');
   const [month, setMonth] = useState('');
   const [year, setYear] = useState('');
-  const [birthDate, setBirthDate] = useState<string | null>(null);
-  const [name, setName] = useState('');
   const [languages, setLanguages] = useState<string[]>(() => [currentLanguage()]);
+  const [languagesOpen, setLanguagesOpen] = useState(false);
   const [hobbies, setHobbies] = useState<HobbyChoices>({});
   const [city, setCity] = useState<CityChoice | null>(null);
   const [otherCity, setOtherCity] = useState('');
   const [error, setError] = useState<ErrorKey | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const stepNumber = STEPS.indexOf(step) + 1;
+  const index = STEPS.indexOf(step);
+
+  function goTo(next: Step) {
+    setStep(next);
+    setError(null);
+  }
 
   // The Android back button goes to the previous step instead of leaving the app.
   useEffect(() => {
-    if (step === 'about') return;
+    if (step === 'rules') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       setStep(STEPS[STEPS.indexOf(step) - 1]);
       setError(null);
@@ -77,25 +87,19 @@ export default function OnboardingScreen() {
     return () => subscription.remove();
   }, [step]);
 
-  function goBack() {
-    setStep(STEPS[stepNumber - 2]);
-    setError(null);
-  }
-
-  function continueFromAbout() {
+  /** The checked date of birth, or null after showing what is wrong with it. */
+  function checkedBirthDate(): string | null {
     const date = toIsoDate(day, month, year);
     const age = date ? ageOn(date, new Date()) : null;
     if (date === null || age === null || age > MAX_AGE) {
-      setError('onboarding.about.errors.invalidDate');
-      return;
+      setError('onboarding.profile.errors.invalidDate');
+      return null;
     }
     if (age < ADULT_AGE) {
-      setError('onboarding.about.errors.underage');
-      return;
+      setError('onboarding.profile.errors.underage');
+      return null;
     }
-    setBirthDate(date);
-    setError(null);
-    setStep('profile');
+    return date;
   }
 
   function continueFromProfile() {
@@ -103,17 +107,12 @@ export default function OnboardingScreen() {
       setError('onboarding.profile.errors.name');
       return;
     }
+    if (checkedBirthDate() === null) return;
     if (languages.length === 0) {
       setError('onboarding.profile.errors.languages');
       return;
     }
-    setError(null);
-    setStep('hobbies');
-  }
-
-  function continueFromHobbies() {
-    setError(null);
-    setStep('city');
+    goTo('hobbies');
   }
 
   async function finish() {
@@ -126,8 +125,9 @@ export default function OnboardingScreen() {
       setError('onboarding.city.errors.otherCity');
       return;
     }
+    const birthDate = toIsoDate(day, month, year);
     if (birthDate === null) {
-      setStep('about');
+      goTo('profile');
       return;
     }
 
@@ -150,7 +150,8 @@ export default function OnboardingScreen() {
     }
     setSaving(false);
     if (saveError.message.includes('must_be_adult')) {
-      setError('onboarding.about.errors.underage');
+      setStep('profile');
+      setError('onboarding.profile.errors.underage');
     } else {
       setError(isNetworkFailure(saveError) ? 'common.errors.network' : 'common.errors.generic');
     }
@@ -158,54 +159,56 @@ export default function OnboardingScreen() {
 
   const errorText = error ? t(error) : null;
   const nameError = error === 'onboarding.profile.errors.name' ? errorText : null;
+  const dateError =
+    error === 'onboarding.profile.errors.invalidDate' || error === 'onboarding.profile.errors.underage' ? errorText : null;
+  const languagesError = error === 'onboarding.profile.errors.languages' ? errorText : null;
   const otherCityError = error === 'onboarding.city.errors.otherCity' ? errorText : null;
   // Errors that belong to no single field are shown above the main button.
-  const formError = nameError || otherCityError ? null : errorText;
+  const formError = nameError || dateError || languagesError || otherCityError ? null : errorText;
+
+  const footer =
+    step === 'rules' ? (
+      <Button variant="accent" title={t('onboarding.rules.accept')} onPress={() => goTo('profile')} />
+    ) : step === 'profile' ? (
+      <Button variant="accent" title={t('common.continue')} onPress={continueFromProfile} />
+    ) : step === 'hobbies' ? (
+      // With nothing chosen, the same button skips the step.
+      <Button
+        variant="accent"
+        title={Object.keys(hobbies).length > 0 ? t('common.continue') : t('onboarding.hobbies.skip')}
+        onPress={() => goTo('city')}
+      />
+    ) : (
+      <Button variant="accent" title={t('onboarding.city.finish')} loading={saving} onPress={() => void finish()} />
+    );
 
   return (
-    // A new key per step starts each step scrolled to the top.
-    <Screen
-      key={step}
-      title={t(`onboarding.${step}.title`)}
-      description={t('onboarding.progress', { step: stepNumber, total: STEPS.length })}>
-      {step === 'about' ? (
+    <OnboardingLayout
+      step={step}
+      // On the first step «back» leads out of the account, to the sign-in screen.
+      backLabel={index === 0 ? t('onboarding.signOut') : t('common.back')}
+      onBack={() => (index === 0 ? void signOut() : goTo(STEPS[index - 1]))}
+      backDisabled={saving}
+      footer={
         <>
-          <View style={styles.group}>
-            <ThemedText type="smallBold">{t('onboarding.about.birthDate')}</ThemedText>
-            <BirthDateFields
-              day={day}
-              month={month}
-              year={year}
-              onChange={(part, value) => {
-                setError(null);
-                if (part === 'day') setDay(value);
-                else if (part === 'month') setMonth(value);
-                else setYear(value);
-              }}
-              onSubmit={continueFromAbout}
-            />
-            <ThemedText type="small" themeColor="textSecondary">
-              {t('onboarding.about.birthDateHint')}
-            </ThemedText>
-          </View>
-
-          <View style={styles.group}>
-            <ThemedText type="smallBold">{t('onboarding.about.rulesTitle')}</ThemedText>
-            {RULES.map((rule) => (
-              <View key={rule} style={styles.rule}>
-                <ThemedText themeColor="textSecondary">•</ThemedText>
-                <ThemedText style={styles.ruleText}>{t(`onboarding.about.rules.${rule}`)}</ThemedText>
-              </View>
-            ))}
-          </View>
+          <FieldError error={formError} />
+          {footer}
+        </>
+      }>
+      {step === 'rules' ? (
+        <>
+          <ThemedText style={styles.title}>{t('onboarding.rules.title')}</ThemedText>
+          <ThemedText themeColor="textSecondary">{t('onboarding.rules.intro')}</ThemedText>
+          <CommunityRules />
         </>
       ) : null}
 
       {step === 'profile' ? (
         <>
+          <ThemedText style={styles.title}>{t('onboarding.profile.title')}</ThemedText>
           <TextField
             label={t('onboarding.profile.name')}
-            hint={t('onboarding.profile.nameHint')}
+            placeholder={t('onboarding.profile.namePlaceholder')}
             error={nameError}
             value={name}
             onChangeText={(value) => {
@@ -219,10 +222,39 @@ export default function OnboardingScreen() {
             returnKeyType="next"
           />
           <View style={styles.group}>
+            <View style={styles.labelRow}>
+              <ThemedText type="smallBold">{t('onboarding.profile.birthDate')}</ThemedText>
+              <HintButton label={t('onboarding.profile.birthDateHintLabel')} hint={t('onboarding.profile.birthDateHint')} />
+            </View>
+            <BirthDateFields
+              day={day}
+              month={month}
+              year={year}
+              onChange={(part, value) => {
+                setError(null);
+                if (part === 'day') setDay(value);
+                else if (part === 'month') setMonth(value);
+                else setYear(value);
+              }}
+              onSubmit={continueFromProfile}
+            />
+            <FieldError error={dateError} />
+          </View>
+          <View style={styles.group}>
             <ThemedText type="smallBold">{t('onboarding.profile.languages')}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {t('onboarding.profile.languagesHint')}
-            </ThemedText>
+            <PickedValues
+              labels={spokenLanguageNames(languages)}
+              editLabel={t('editProfile.changeLanguages')}
+              chooseLabel={t('editProfile.choose')}
+              onEdit={() => setLanguagesOpen(true)}
+            />
+            <FieldError error={languagesError} />
+          </View>
+          <Dialog
+            visible={languagesOpen}
+            title={t('onboarding.profile.languages')}
+            closeLabel={t('common.done')}
+            onClose={() => setLanguagesOpen(false)}>
             <SpokenLanguagePicker
               value={languages}
               onChange={(value) => {
@@ -230,12 +262,13 @@ export default function OnboardingScreen() {
                 setError(null);
               }}
             />
-          </View>
+          </Dialog>
         </>
       ) : null}
 
       {step === 'hobbies' ? (
         <>
+          <ThemedText style={styles.title}>{t('onboarding.hobbies.title')}</ThemedText>
           <ThemedText themeColor="textSecondary">{t('onboarding.hobbies.body')}</ThemedText>
           <HobbyPicker
             value={hobbies}
@@ -249,6 +282,7 @@ export default function OnboardingScreen() {
 
       {step === 'city' ? (
         <>
+          <ThemedText style={styles.title}>{t('onboarding.city.title')}</ThemedText>
           <ThemedText themeColor="textSecondary">{t('onboarding.city.body')}</ThemedText>
           <CityPicker
             label={t('onboarding.city.title')}
@@ -267,34 +301,88 @@ export default function OnboardingScreen() {
           />
         </>
       ) : null}
+    </OnboardingLayout>
+  );
+}
 
-      <View style={styles.actions}>
-        {formError ? (
-          <ThemedText type="small" themeColor="danger" accessibilityLiveRegion="polite">
-            {formError}
-          </ThemedText>
-        ) : null}
-        {step === 'about' ? (
-          <Button title={t('onboarding.about.accept')} onPress={continueFromAbout} />
-        ) : step === 'profile' ? (
-          <Button title={t('common.continue')} onPress={continueFromProfile} />
-        ) : step === 'hobbies' ? (
-          // With nothing chosen, the same button skips the step.
-          <Button
-            title={Object.keys(hobbies).length > 0 ? t('common.continue') : t('onboarding.hobbies.skip')}
-            onPress={continueFromHobbies}
-          />
-        ) : (
-          <Button title={t('onboarding.city.finish')} loading={saving} onPress={() => void finish()} />
-        )}
-        <View>
-          {step !== 'about' ? (
-            <Button variant="link" title={t('common.back')} disabled={saving} onPress={goBack} />
-          ) : null}
-          <Button variant="link" title={t('onboarding.signOut')} disabled={saving} onPress={() => void signOut()} />
+/**
+ * The frame of every step: a back button and the four steps by name on top, the content
+ * scrolling in the middle, and the main button pinned at the bottom.
+ */
+function OnboardingLayout({
+  step,
+  backLabel,
+  onBack,
+  backDisabled,
+  footer,
+  children,
+}: {
+  step: Step;
+  backLabel: string;
+  onBack: () => void;
+  backDisabled: boolean;
+  footer: ReactNode;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const fx = useEffects();
+  const insets = useSafeAreaInsets();
+  const current = STEPS.indexOf(step);
+  const sides = { paddingLeft: insets.left + Spacing.four, paddingRight: insets.right + Spacing.four };
+
+  return (
+    <View style={[styles.screen, { backgroundColor: theme.background, backgroundImage: fx.screenGlow ?? undefined }]}>
+      <View style={[styles.header, sides, { paddingTop: insets.top + Spacing.three }]}>
+        <View style={styles.headerRow}>
+          <RoundButton icon={ICONS.back} label={backLabel} disabled={backDisabled} onPress={onBack} />
+          <View
+            role="list"
+            aria-label={t('onboarding.progress', { step: current + 1, total: STEPS.length })}
+            style={styles.progress}>
+            {STEPS.map((name, index) => (
+              <View key={name} role="listitem" aria-current={index === current ? 'step' : undefined} style={styles.progressItem}>
+                <View
+                  style={[
+                    styles.bar,
+                    index <= current
+                      ? { backgroundImage: fx.create.background, boxShadow: `0 0 8px ${theme.accent}88` }
+                      : { backgroundColor: theme.border },
+                  ]}
+                />
+                <ThemedText
+                  numberOfLines={1}
+                  style={[
+                    styles.stepName,
+                    index === current
+                      ? { color: theme.text, fontWeight: 800 }
+                      : { color: theme.textSecondary, fontWeight: 600 },
+                  ]}>
+                  {t(`onboarding.steps.${name}`)}
+                </ThemedText>
+              </View>
+            ))}
+          </View>
         </View>
       </View>
-    </Screen>
+
+      <ScrollView
+        // A new key per step starts each step scrolled to the top.
+        key={step}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.content, sides]}>
+        <View style={styles.column}>{children}</View>
+      </ScrollView>
+
+      <View
+        style={[
+          styles.footer,
+          sides,
+          { paddingBottom: insets.bottom + Spacing.three, borderTopColor: theme.border },
+        ]}>
+        <View style={[styles.column, styles.footerContent]}>{footer}</View>
+      </View>
+    </View>
   );
 }
 
@@ -322,7 +410,7 @@ function BirthDateFields({
     <View style={styles.dateRow}>
       <NumberBox
         value={day}
-        placeholder={t('onboarding.about.day')}
+        placeholder={t('onboarding.profile.day')}
         maxLength={2}
         style={styles.shortBox}
         onChangeText={(value) => {
@@ -335,7 +423,7 @@ function BirthDateFields({
       <NumberBox
         ref={monthRef}
         value={month}
-        placeholder={t('onboarding.about.month')}
+        placeholder={t('onboarding.profile.month')}
         maxLength={2}
         style={styles.shortBox}
         onChangeText={(value) => {
@@ -348,7 +436,7 @@ function BirthDateFields({
       <NumberBox
         ref={yearRef}
         value={year}
-        placeholder={t('onboarding.about.year')}
+        placeholder={t('onboarding.profile.year')}
         maxLength={4}
         style={styles.longBox}
         onChangeText={(value) => onChange('year', value)}
@@ -400,15 +488,61 @@ function ageOn(birthDate: string, today: Date): number {
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  header: {
+    alignItems: 'center',
+    paddingBottom: Spacing.two,
+  },
+  headerRow: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  progress: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 6,
+  },
+  progressItem: {
+    flex: 1,
+    gap: 6,
+  },
+  bar: {
+    height: 4,
+    borderRadius: 2,
+  },
+  stepName: {
+    fontSize: 11,
+    lineHeight: 14,
+  },
+  content: {
+    flexGrow: 1,
+    alignItems: 'center',
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.four,
+  },
+  column: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    gap: Spacing.three,
+  },
+  title: {
+    fontSize: 30,
+    lineHeight: 34,
+    fontWeight: 800,
+  },
   group: {
     gap: Spacing.two,
   },
-  rule: {
+  // The «?» is as tall as a finger; the row stays as tall as the label.
+  labelRow: {
     flexDirection: 'row',
-    gap: Spacing.two,
-  },
-  ruleText: {
-    flex: 1,
+    alignItems: 'center',
+    marginVertical: -12,
   },
   dateRow: {
     flexDirection: 'row',
@@ -429,8 +563,12 @@ const styles = StyleSheet.create({
   longBox: {
     width: 112,
   },
-  actions: {
+  footer: {
+    alignItems: 'center',
+    paddingTop: Spacing.three,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  footerContent: {
     gap: Spacing.two,
-    marginTop: Spacing.two,
   },
 });

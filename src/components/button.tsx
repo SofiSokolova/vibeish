@@ -24,7 +24,7 @@ export function Button({ title, variant = 'primary', loading = false, disabled, 
     variant === 'primary'
       ? theme.text
       : variant === 'secondary'
-        ? theme.backgroundElement
+        ? fx.glass
         : 'transparent';
   const color =
     variant === 'primary'
@@ -46,6 +46,8 @@ export function Button({ title, variant = 'primary', loading = false, disabled, 
         variant === 'link' ? styles.link : styles.button,
         { backgroundColor: background },
         variant === 'accent' && { backgroundImage: fx.create.background },
+        // Glass with a faint edge, which keeps it visible on cards and in dialogs too.
+        variant === 'secondary' && { borderWidth: 1, borderColor: theme.border },
         pressed && styles.pressed,
         Boolean(disabled) && !loading && styles.disabled,
       ]}

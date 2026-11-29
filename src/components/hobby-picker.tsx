@@ -31,6 +31,8 @@ type HobbyPickerProps = {
   value: HobbyChoices;
   onChange: (value: HobbyChoices) => void;
   mode?: HobbyPickerMode;
+  /** False where the level colors need no key, like on the profile, where the level card explains them. */
+  legend?: boolean;
 };
 
 /**
@@ -38,7 +40,7 @@ type HobbyPickerProps = {
  * hobby; a hobby with a level takes on the level's color and dots. Hobbies without levels,
  * like language exchange, are simply switched on and off.
  */
-export function HobbyPicker({ value, onChange, mode = 'pick' }: HobbyPickerProps) {
+export function HobbyPicker({ value, onChange, mode = 'pick', legend = true }: HobbyPickerProps) {
   const { t } = useTranslation();
   const screen = useWindowDimensions();
   const chips = useRef(new Map<CategorySlug, ViewInstance>());
@@ -81,7 +83,7 @@ export function HobbyPicker({ value, onChange, mode = 'pick' }: HobbyPickerProps
   return (
     <View style={styles.picker}>
       {/* Above the hobbies, next to the instruction that comes before the picker. */}
-      {shown.some(({ slug }) => opensLevels(slug)) ? <SkillLevelLegend /> : null}
+      {legend && shown.some(({ slug }) => opensLevels(slug)) ? <SkillLevelLegend /> : null}
 
       <View style={styles.chips}>
         {shown.map(({ slug }) => (
@@ -123,44 +125,6 @@ export function HobbyPicker({ value, onChange, mode = 'pick' }: HobbyPickerProps
           />
         ) : null}
       </AnchoredPopover>
-    </View>
-  );
-}
-
-/** The chosen hobbies as read-only tags, each in its level's color, as on the profile screen. */
-export function HobbyTags({ hobbies }: { hobbies: HobbyChoices }) {
-  const { t } = useTranslation();
-  const theme = useTheme();
-  const chosen = CATEGORIES.filter(({ slug }) => slug in hobbies);
-  const anyLevel = chosen.some(({ slug }) => hobbies[slug] != null);
-
-  return (
-    <View style={styles.picker}>
-      {anyLevel ? <SkillLevelLegend /> : null}
-      <View role="list" style={styles.chips}>
-        {chosen.map(({ slug }) => {
-          const level = hobbies[slug] ?? null;
-          const info = level === null ? null : skillLevelInfo(level);
-          const levelColor = info ? theme[info.color] : null;
-          const label = t(`category.${slug}`);
-          return (
-            <View
-              key={slug}
-              role="listitem"
-              aria-label={info ? t('hobbies.withLevel', { hobby: label, level: t(`skillLevel.${info.slug}.title`) }) : label}
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: levelColor ? 'transparent' : theme.backgroundElement,
-                  borderColor: levelColor ?? 'transparent',
-                },
-              ]}>
-              <ThemedText style={{ color: levelColor ?? theme.text }}>{label}</ThemedText>
-              {info && levelColor ? <SkillLevelDots level={info.value} color={levelColor} /> : null}
-            </View>
-          );
-        })}
-      </View>
     </View>
   );
 }
@@ -209,16 +173,17 @@ function HobbyChip({ ref, label, picked, level, opensLevels, showCheck, pressabl
   const name = picked && (opensLevels || info) ? t('hobbies.withLevel', { hobby: label, level: levelName }) : label;
   const chipStyle = [
     styles.chip,
-    {
-      // A hobby with a level is outlined in the level's color; one without is filled like other chosen chips.
-      backgroundColor: levelColor ? 'transparent' : picked ? theme.backgroundSelected : theme.backgroundElement,
-      borderColor: levelColor ?? (picked ? theme.text : 'transparent'),
-    },
+    // A hobby with a level is outlined in the level's color; one without is lit up like other chosen chips.
+    levelColor
+      ? { borderColor: levelColor }
+      : picked
+        ? { borderColor: theme.text, backgroundColor: `${theme.text}1A` }
+        : { borderColor: theme.border },
   ];
   const content = (
     <>
-      {showCheck && picked && !info ? <ThemedText style={{ color: textColor }}>✓</ThemedText> : null}
-      <ThemedText style={{ color: textColor }}>{label}</ThemedText>
+      {showCheck && picked && !info ? <ThemedText style={[styles.chipText, { color: textColor }]}>✓</ThemedText> : null}
+      <ThemedText style={[styles.chipText, { color: textColor }]}>{label}</ThemedText>
       {info && levelColor ? <SkillLevelDots level={info.value} color={levelColor} /> : null}
     </>
   );
@@ -313,10 +278,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.three,
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: 999,
     borderWidth: 1,
+  },
+  chipText: {
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: 700,
   },
   pressed: {
     opacity: 0.7,

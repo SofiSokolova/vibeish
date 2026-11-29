@@ -1,9 +1,9 @@
 import { Stack } from 'expo-router';
 
 /**
- * The signed-in part of the app. The feed is the main screen; meetups, the profile and plan
- * creation open over it and lead back to it. The root layout only opens this group once
- * onboarding is done.
+ * The signed-in part of the app. The feed is the main screen; meetups, the profile and meetup
+ * creation open over it and lead back to it, and settings open from the profile. The root
+ * layout only opens this group once onboarding is done.
  */
 export default function AppLayout() {
   return (
@@ -11,6 +11,7 @@ export default function AppLayout() {
       <Stack.Screen name="index" />
       <Stack.Screen name="meetups" />
       <Stack.Screen name="profile" />
+      <Stack.Screen name="settings" />
       <Stack.Screen name="create" options={{ presentation: 'modal' }} />
     </Stack>
   );

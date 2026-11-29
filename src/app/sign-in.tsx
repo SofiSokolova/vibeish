@@ -1,15 +1,17 @@
-import Constants from 'expo-constants';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { CodeInput } from '@/components/code-input';
-import { LanguagePicker } from '@/components/language-picker';
-import { Screen } from '@/components/screen';
+import { FeedBackdrop } from '@/components/feed-backdrop';
+import { LanguageButton } from '@/components/language-picker';
+import { Logo } from '@/components/logo';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { authErrorKey, type AuthErrorKey } from '@/lib/auth-errors';
 import { supabase } from '@/lib/supabase';
 
@@ -17,19 +19,24 @@ import { supabase } from '@/lib/supabase';
 const RESEND_DELAY_SECONDS = 60;
 /**
  * Digits in the emailed code. It must match the Supabase project setting "Email OTP length"
- * (Authentication → Sign In / Providers → Email).
+ * (Authentication → Sign In / Providers → Email) and `otp_length` in supabase/config.toml.
  */
 const CODE_LENGTH = 8;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** The column stays narrow on wide screens, like a phone. */
+const COLUMN_WIDTH = 440;
 
 type ErrorKey = AuthErrorKey | 'auth.errors.shortCode';
 
 /**
- * Passwordless sign-in: an email address, then the code Supabase sends to it. New and
- * returning people go through the same steps; the root layout takes it from there.
+ * Passwordless sign-in, in the neon design: the language in the corner, the wordmark and what
+ * Vibeish is for, then an email address and the code Supabase sends to it. New and returning
+ * people go through the same steps; the root layout takes it from there.
  */
 export default function SignInScreen() {
   const { t } = useTranslation();
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -90,73 +97,114 @@ export default function SignInScreen() {
   }
 
   return (
-    <Screen title={Constants.expoConfig?.name ?? ''} description={t('auth.tagline')}>
-      <ThemedText>{t('auth.intro')}</ThemedText>
-
-      {step === 'email' ? (
-        <View style={styles.form}>
-          <TextField
-            label={t('auth.email')}
-            hint={t('auth.emailHint')}
-            error={error ? t(error) : null}
-            value={email}
-            onChangeText={(value) => {
-              setEmail(value);
-              setError(null);
-            }}
-            onSubmitEditing={() => void submitEmail()}
-            editable={busy === null}
-            autoCapitalize="none"
-            autoComplete="email"
-            autoCorrect={false}
-            inputMode="email"
-            keyboardType="email-address"
-            textContentType="emailAddress"
-            returnKeyType="send"
-          />
-          <Button title={t('auth.getCode')} loading={busy === 'sending'} onPress={() => void submitEmail()} />
-        </View>
-      ) : (
-        <View style={styles.form}>
-          <ThemedText themeColor="textSecondary">{t('auth.codeSent', { email })}</ThemedText>
-          <CodeInput
-            label={t('auth.code')}
-            length={CODE_LENGTH}
-            error={error ? t(error) : null}
-            value={code}
-            onChangeText={(value) => {
-              setCode(value);
-              setError(null);
-            }}
-            onComplete={(value) => void submitCode(value)}
-            editable={busy === null}
-            autoFocus
-          />
-          <Button title={t('auth.signIn')} loading={busy === 'verifying'} onPress={() => void submitCode()} />
-          <View>
-            <Button
-              variant="link"
-              title={
-                secondsLeft.value > 0 ? t('auth.resendIn', { seconds: secondsLeft.value }) : t('auth.resend')
-              }
-              disabled={secondsLeft.value > 0 || busy !== null}
-              onPress={() => {
-                setCode('');
-                void sendCode(email);
-              }}
-            />
-            <Button
-              variant="link"
-              title={t('auth.changeEmail')}
-              disabled={busy !== null}
-              onPress={backToEmail}
-            />
+    <View style={[styles.screen, { backgroundColor: theme.background }]}>
+      <FeedBackdrop />
+      <ScrollView
+        // Lets a tap on a button go through while the keyboard is open.
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: insets.top + Spacing.three,
+            paddingBottom: insets.bottom + Spacing.four,
+            paddingLeft: insets.left + Spacing.four,
+            paddingRight: insets.right + Spacing.four,
+          },
+        ]}>
+        <View style={styles.column}>
+          <View style={styles.top}>
+            <LanguageButton />
           </View>
-        </View>
-      )}
 
-      <LanguagePicker label={t('auth.language')} />
-    </Screen>
+          <View style={styles.hero}>
+            <Logo size={48} />
+            <ThemedText style={styles.tagline}>{t('auth.tagline')}</ThemedText>
+            <ThemedText style={[styles.intro, { color: theme.textSecondary }]}>{t('auth.intro')}</ThemedText>
+          </View>
+
+          {step === 'email' ? (
+            <View style={styles.form}>
+              <TextField
+                label={t('auth.email')}
+                error={error ? t(error) : null}
+                value={email}
+                onChangeText={(value) => {
+                  setEmail(value);
+                  setError(null);
+                }}
+                onSubmitEditing={() => void submitEmail()}
+                editable={busy === null}
+                placeholder="you@example.com"
+                autoCapitalize="none"
+                autoComplete="email"
+                autoCorrect={false}
+                inputMode="email"
+                keyboardType="email-address"
+                textContentType="emailAddress"
+                returnKeyType="send"
+                style={{
+                  borderColor: error ? theme.danger : theme.picked,
+                  backgroundColor: `${theme.picked}0F`,
+                  boxShadow: `0 0 16px ${theme.picked}33`,
+                }}
+              />
+              <Button
+                variant="accent"
+                title={t('auth.getCode')}
+                loading={busy === 'sending'}
+                onPress={() => void submitEmail()}
+              />
+            </View>
+          ) : (
+            <View style={styles.form}>
+              <ThemedText style={{ color: theme.textSecondary }}>{t('auth.codeSent', { email })}</ThemedText>
+              <CodeInput
+                label={t('auth.code')}
+                length={CODE_LENGTH}
+                error={error ? t(error) : null}
+                value={code}
+                onChangeText={(value) => {
+                  setCode(value);
+                  setError(null);
+                }}
+                onComplete={(value) => void submitCode(value)}
+                editable={busy === null}
+                autoFocus
+              />
+              <Button
+                variant="accent"
+                title={t('auth.signIn')}
+                loading={busy === 'verifying'}
+                onPress={() => void submitCode()}
+              />
+              <View style={styles.links}>
+                <Button
+                  variant="link"
+                  title={
+                    secondsLeft.value > 0 ? t('auth.resendIn', { seconds: secondsLeft.value }) : t('auth.resend')
+                  }
+                  disabled={secondsLeft.value > 0 || busy !== null}
+                  onPress={() => {
+                    setCode('');
+                    void sendCode(email);
+                  }}
+                />
+                <Button
+                  variant="link"
+                  title={t('auth.changeEmail')}
+                  disabled={busy !== null}
+                  onPress={backToEmail}
+                />
+              </View>
+            </View>
+          )}
+
+          <ThemedText type="small" themeColor="textSecondary" style={styles.footer}>
+            {t('auth.adultsOnly')}
+          </ThemedText>
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -174,7 +222,49 @@ function useCountdown() {
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  // Tall enough to fill the screen, so the 18+ line sits at the bottom.
+  content: {
+    flexGrow: 1,
+    alignItems: 'center',
+  },
+  column: {
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: COLUMN_WIDTH,
+  },
+  top: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+  },
+  hero: {
+    marginTop: 56,
+    gap: 14,
+  },
+  tagline: {
+    fontSize: 26,
+    lineHeight: 32,
+    fontWeight: 800,
+  },
+  intro: {
+    fontSize: 15,
+    lineHeight: 22,
+  },
   form: {
-    gap: Spacing.three,
+    marginTop: 36,
+    gap: 12,
+  },
+  links: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    columnGap: Spacing.three,
+  },
+  footer: {
+    marginTop: 'auto',
+    paddingTop: Spacing.four,
+    textAlign: 'center',
   },
 });

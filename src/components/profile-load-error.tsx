@@ -12,7 +12,7 @@ export function ProfileLoadError() {
   return (
     <Screen title={t('loadError.title')} description={t('loadError.body')}>
       <Button title={t('loadError.retry')} loading={isRetrying} onPress={reloadProfile} />
-      <Button title={t('profile.signOut')} variant="link" onPress={() => void signOut()} />
+      <Button title={t('settings.signOut')} variant="link" onPress={() => void signOut()} />
     </Screen>
   );
 }

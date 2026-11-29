@@ -19,3 +19,12 @@ export function fromInterestRows(rows: readonly { category: string; skill_level:
   }
   return hobbies;
 }
+
+/** Whether two choices have the same hobbies with the same levels. */
+export function sameHobbies(a: HobbyChoices, b: HobbyChoices): boolean {
+  const slugs = Object.keys(a) as (keyof HobbyChoices)[];
+  return (
+    slugs.length === Object.keys(b).length &&
+    slugs.every((slug) => slug in b && (a[slug] ?? null) === (b[slug] ?? null))
+  );
+}

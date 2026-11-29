@@ -136,7 +136,7 @@ export default function CreateScreen() {
   }
 
   return (
-    <Screen back title={t('create.title')} footer={<Button variant="accent" title={t('create.publish')} onPress={publish} />}>
+    <Screen back="close" title={t('create.title')} footer={<Button variant="accent" title={t('create.publish')} onPress={publish} />}>
       <HobbyField
         value={draft.category}
         remembered={defaults.category !== undefined}
