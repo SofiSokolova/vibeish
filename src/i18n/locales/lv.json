@@ -40,8 +40,33 @@
     "dayTimeTbd": "{{day}} · laiku norunāsim čatā"
   },
   "meetups": {
-    "title": "Manas tikšanās",
-    "body": "Tavas tikšanās un pieteikumi vienuviet."
+    "title": "Tikšanās",
+    "mine": "Manas tikšanās",
+    "requests": "Mani pieteikumi",
+    "spotsLeft": "brīvas vietas: {{left}}",
+    "hostedBy": "rīko {{name}}",
+    "status": {
+      "review": "Pārbaudē",
+      "rejected": "Neizturēja pārbaudi",
+      "live": "Plūsmā",
+      "newRequests": "Jauni pieteikumi: {{number}}",
+      "full": "Grupa ir pilna · {{taken}}/{{total}}",
+      "cancelled": "Atcelta",
+      "waiting": "Gaida atbildi",
+      "invited": "Tevi uzaicināja!",
+      "declined": "Ne šoreiz",
+      "noSpots": "Brīvu vietu nav"
+    },
+    "reviewHintLabel": "Kas notiks tālāk",
+    "reviewHint": "Parasti tas aizņem pāris minūtes, pēc tam tikšanās parādīsies plūsmā.",
+    "yourNote": "Tava piezīme: „{{note}}“",
+    "withdraw": "Atsaukt pieteikumu",
+    "withdrawTitle": "Atsaukt pieteikumu?",
+    "withdrawBody": "Uz šo tikšanos vairs nevarēsi pieteikties.",
+    "withdrawConfirm": "Atsaukt",
+    "mineEmpty": "Šeit parādīsies tikšanās, ko izveidosi.",
+    "requestsEmpty": "Šeit parādīsies tikšanās, uz kurām pieteiksies.",
+    "loadError": "Neizdevās ielādēt tikšanās. Pārbaudi interneta savienojumu un mēģini vēlreiz."
   },
   "create": {
     "title": "Jauna tikšanās",

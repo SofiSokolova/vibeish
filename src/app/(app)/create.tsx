@@ -104,7 +104,8 @@ export default function CreateScreen() {
 
   function closePreview() {
     if (publishState === 'published') {
-      router.replace('/meetups');
+      // Back to the meetups screen when the form was opened from there, otherwise it opens in its place.
+      router.dismissTo('/meetups');
       return;
     }
     setPreviewOpen(false);

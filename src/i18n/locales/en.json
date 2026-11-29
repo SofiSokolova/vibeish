@@ -40,8 +40,33 @@
     "dayTimeTbd": "{{day}} · time agreed in the chat"
   },
   "meetups": {
-    "title": "My meetups",
-    "body": "Your meetups and your requests to join, all in one place."
+    "title": "Meetups",
+    "mine": "My meetups",
+    "requests": "My requests",
+    "spotsLeft": "open spots: {{left}}",
+    "hostedBy": "hosted by {{name}}",
+    "status": {
+      "review": "Under review",
+      "rejected": "Didn't pass review",
+      "live": "In the feed",
+      "newRequests": "New requests: {{number}}",
+      "full": "Group complete · {{taken}}/{{total}}",
+      "cancelled": "Cancelled",
+      "waiting": "Waiting for an answer",
+      "invited": "You're invited!",
+      "declined": "Not this time",
+      "noSpots": "No spots left"
+    },
+    "reviewHintLabel": "What happens next",
+    "reviewHint": "It usually takes a couple of minutes, then the meetup shows up in the feed.",
+    "yourNote": "Your note: “{{note}}”",
+    "withdraw": "Withdraw request",
+    "withdrawTitle": "Withdraw your request?",
+    "withdrawBody": "You won't be able to ask to join this meetup again.",
+    "withdrawConfirm": "Withdraw",
+    "mineEmpty": "Meetups you create will show up here.",
+    "requestsEmpty": "Meetups you ask to join will show up here.",
+    "loadError": "Couldn't load your meetups. Check your internet connection and try again."
   },
   "create": {
     "title": "New meetup",

@@ -1,8 +1,504 @@
+import { Image } from 'expo-image';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
+import { Button } from '@/components/button';
+import { Dialog } from '@/components/dialog';
+import { FieldError, HintButton } from '@/components/form-controls';
+import { Icon } from '@/components/icon';
 import { Screen } from '@/components/screen';
+import { ThemedText } from '@/components/themed-text';
+import type { CategorySlug } from '@/constants/categories';
+import { HOBBY_IMAGES } from '@/constants/hobby-images';
+import { ICONS } from '@/constants/icons';
+import { Spacing } from '@/constants/theme';
+import { useEffects, useTheme } from '@/hooks/use-theme';
+import { useAuth } from '@/lib/auth';
+import { isNetworkFailure } from '@/lib/auth-errors';
+import { formatDay, formatWhen } from '@/lib/feed';
+import {
+  loadMyMeetups,
+  loadMyRequests,
+  withdrawRequest,
+  type MeetupState,
+  type MyMeetup,
+  type MyRequest,
+  type RequestState,
+} from '@/lib/meetups';
 
+type Tab = 'mine' | 'requests';
+const TABS: Tab[] = ['mine', 'requests'];
+
+/** The colors of a status pill (see `Effects.meetups.status`). */
+type Tone = 'pink' | 'cyan' | 'green' | 'yellow' | 'neutral' | 'muted';
+
+/** How a card looks in each state: a meetup that is over for the person fades. */
+type Look = { tone: Tone; highlighted?: boolean; faded?: boolean };
+
+const MEETUP_LOOKS: Record<MeetupState, Look> = {
+  review: { tone: 'neutral' },
+  rejected: { tone: 'muted', faded: true },
+  live: { tone: 'cyan' },
+  requests: { tone: 'pink', highlighted: true },
+  full: { tone: 'green' },
+  cancelled: { tone: 'muted', faded: true },
+};
+
+const REQUEST_LOOKS: Record<RequestState, Look> = {
+  waiting: { tone: 'yellow' },
+  invited: { tone: 'green' },
+  declined: { tone: 'muted', faded: true },
+  noSpots: { tone: 'muted', faded: true },
+  cancelled: { tone: 'muted', faded: true },
+};
+
+/** One load's answer, so a late answer for another person or attempt is ignored. */
+type Loaded = {
+  userId: string;
+  attempt: number;
+  now: Date;
+  mine: MyMeetup[];
+  requests: MyRequest[];
+};
+
+type WithdrawErrorKey = 'common.errors.network' | 'common.errors.generic';
+
+/** The person's meetups as two tabs: the ones they created and the ones they asked to join. */
 export default function MeetupsScreen() {
   const { t } = useTranslation();
-  return <Screen back title={t('meetups.title')} description={t('meetups.body')} />;
+  const theme = useTheme();
+  const { session } = useAuth();
+  const userId = session?.user.id ?? null;
+  const [tab, setTab] = useState<Tab>('mine');
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [withdrawing, setWithdrawing] = useState<MyRequest | null>(null);
+  const [withdrawBusy, setWithdrawBusy] = useState(false);
+  const [withdrawError, setWithdrawError] = useState<WithdrawErrorKey | null>(null);
+
+  // Loads again whenever the screen comes back into view, such as after publishing a meetup.
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId) return;
+      let current = true;
+      const now = new Date();
+      // A meetup stays in the list until the end of its day.
+      const since = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      void Promise.all([loadMyMeetups(userId, since), loadMyRequests(userId, since)]).then(([mine, requests]) => {
+        if (!current) return;
+        if (mine && requests) {
+          setLoaded({ userId, attempt, now, mine, requests });
+          setFailed(false);
+        } else {
+          setFailed(true);
+        }
+      });
+      return () => {
+        current = false;
+      };
+    }, [userId, attempt]),
+  );
+
+  const data = loaded?.userId === userId ? loaded : null;
+  const counts = data ? { mine: data.mine.length, requests: data.requests.length } : null;
+
+  function openWithdraw(request: MyRequest) {
+    setWithdrawError(null);
+    setWithdrawing(request);
+  }
+
+  async function confirmWithdraw() {
+    if (!withdrawing) return;
+    setWithdrawBusy(true);
+    setWithdrawError(null);
+    const error = await withdrawRequest(withdrawing.id);
+    setWithdrawBusy(false);
+    if (error) {
+      setWithdrawError(isNetworkFailure(error) ? 'common.errors.network' : 'common.errors.generic');
+      return;
+    }
+    const id = withdrawing.id;
+    setLoaded((previous) =>
+      previous ? { ...previous, requests: previous.requests.filter((request) => request.id !== id) } : previous,
+    );
+    setWithdrawing(null);
+  }
+
+  let content: ReactNode;
+  if (!data) {
+    content = failed ? (
+      <View style={styles.message}>
+        <ThemedText themeColor="textSecondary" style={styles.center}>
+          {t('meetups.loadError')}
+        </ThemedText>
+        <Button
+          title={t('loadError.retry')}
+          variant="secondary"
+          onPress={() => {
+            setFailed(false);
+            setAttempt((value) => value + 1);
+          }}
+        />
+      </View>
+    ) : (
+      <ActivityIndicator color={theme.textSecondary} style={styles.loading} />
+    );
+  } else if (tab === 'mine') {
+    content =
+      data.mine.length > 0 ? (
+        <View role="list" style={styles.list}>
+          {data.mine.map((meetup) => (
+            <MyMeetupCard key={meetup.id} meetup={meetup} now={data.now} />
+          ))}
+        </View>
+      ) : (
+        <View style={styles.message}>
+          <ThemedText themeColor="textSecondary" style={styles.center}>
+            {t('meetups.mineEmpty')}
+          </ThemedText>
+          <Button title={t('feed.createOwn')} onPress={() => router.push('/create')} />
+        </View>
+      );
+  } else {
+    content =
+      data.requests.length > 0 ? (
+        <View role="list" style={styles.list}>
+          {data.requests.map((request) => (
+            <MyRequestCard key={request.id} request={request} now={data.now} onWithdraw={() => openWithdraw(request)} />
+          ))}
+        </View>
+      ) : (
+        <View style={styles.message}>
+          <ThemedText themeColor="textSecondary" style={styles.center}>
+            {t('meetups.requestsEmpty')}
+          </ThemedText>
+        </View>
+      );
+  }
+
+  return (
+    <Screen back title={t('meetups.title')}>
+      <MeetupTabs tab={tab} counts={counts} onChange={setTab} />
+      {content}
+
+      <Dialog
+        visible={withdrawing !== null}
+        title={t('meetups.withdrawTitle')}
+        closeLabel={t('common.cancel')}
+        onClose={() => setWithdrawing(null)}
+        action={{ label: t('meetups.withdrawConfirm'), onPress: () => void confirmWithdraw(), loading: withdrawBusy }}>
+        <ThemedText themeColor="textSecondary">{t('meetups.withdrawBody')}</ThemedText>
+        <FieldError error={withdrawError ? t(withdrawError) : null} />
+      </Dialog>
+    </Screen>
+  );
 }
+
+/** The two tabs as segments, each with how many meetups it holds; the chosen one is in the gradient. */
+function MeetupTabs({
+  tab,
+  counts,
+  onChange,
+}: {
+  tab: Tab;
+  counts: Record<Tab, number> | null;
+  onChange: (tab: Tab) => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const fx = useEffects();
+
+  return (
+    <View role="tablist" style={[styles.tabs, { backgroundColor: `${theme.text}0D` }]}>
+      {TABS.map((value) => {
+        const selected = value === tab;
+        const count = counts?.[value] ?? 0;
+        const name = t(`meetups.${value}`);
+        // No-break spaces keep the count with the last word when a long name wraps.
+        const label = count > 0 ? `${name} · ${count}` : name;
+        return (
+          <Pressable
+            key={value}
+            role="tab"
+            aria-label={label}
+            aria-selected={selected}
+            onPress={() => onChange(value)}
+            style={({ pressed }) => [
+              styles.tab,
+              selected && { backgroundImage: fx.create.background, boxShadow: fx.meetups.tabGlow },
+              pressed && styles.pressed,
+            ]}>
+            <ThemedText numberOfLines={2} style={[styles.tabText, { color: selected ? fx.create.icon : fx.card.meta }]}>
+              {label}
+            </ThemedText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** When a meetup starts, as the feed's cards write it. */
+function useWhen(startsAt: Date, timeTbd: boolean, now: Date): string {
+  const { t, i18n } = useTranslation();
+  return timeTbd
+    ? t('feed.dayTimeTbd', { day: formatDay(startsAt, i18n.language) })
+    : formatWhen(startsAt, now, i18n.language);
+}
+
+/** A meetup the person created, with where it stands. */
+function MyMeetupCard({ meetup, now }: { meetup: MyMeetup; now: Date }) {
+  const { t } = useTranslation();
+  const when = useWhen(meetup.startsAt, meetup.timeTbd, now);
+  const open = meetup.state === 'live' || meetup.state === 'requests';
+  const meta = [when, meetup.placeName];
+  if (open) {
+    // A no-break space keeps the number on the line of the words before it.
+    meta.push(t('meetups.spotsLeft', { left: meetup.groupMax - meetup.going }).replace(/ (?=\S+$)/, ' '));
+  }
+
+  const status =
+    meetup.state === 'requests'
+      ? t('meetups.status.newRequests', { number: meetup.newRequests })
+      : meetup.state === 'full'
+        ? t('meetups.status.full', { taken: meetup.going, total: meetup.groupMax })
+        : t(`meetups.status.${meetup.state}`);
+
+  return (
+    <MeetupCard
+      category={meetup.category}
+      title={meetup.title}
+      meta={meta.join(' · ')}
+      status={status}
+      look={MEETUP_LOOKS[meetup.state]}
+      hint={
+        meetup.state === 'review' ? (
+          <HintButton label={t('meetups.reviewHintLabel')} hint={t('meetups.reviewHint')} />
+        ) : null
+      }
+      note={meetup.state === 'rejected' ? meetup.rejectionReason : null}
+    />
+  );
+}
+
+/** The person's request to join someone else's meetup, with where it stands. */
+function MyRequestCard({ request, now, onWithdraw }: { request: MyRequest; now: Date; onWithdraw: () => void }) {
+  const { t } = useTranslation();
+  const fx = useEffects();
+  const { meetup } = request;
+  const when = useWhen(meetup.startsAt, meetup.timeTbd, now);
+  const meta = [when, meetup.placeName];
+  if (meetup.organizer) meta.push(t('meetups.hostedBy', { name: meetup.organizer }));
+  const waiting = request.state === 'waiting';
+
+  return (
+    <MeetupCard
+      category={meetup.category}
+      title={meetup.title}
+      meta={meta.join(' · ')}
+      status={t(`meetups.status.${request.state}`)}
+      look={REQUEST_LOOKS[request.state]}
+      note={waiting && request.note ? t('meetups.yourNote', { note: request.note }) : null}>
+      {waiting ? (
+        <Pressable
+          role="button"
+          aria-label={t('meetups.withdraw')}
+          onPress={onWithdraw}
+          style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+          <ThemedText style={[styles.actionText, { color: fx.card.meta }]}>{t('meetups.withdraw')}</ThemedText>
+        </Pressable>
+      ) : null}
+    </MeetupCard>
+  );
+}
+
+type MeetupCardProps = {
+  category: CategorySlug | null;
+  title: string;
+  meta: string;
+  status: string;
+  look: Look;
+  /** A «?» after the status that explains it. */
+  hint?: ReactNode;
+  /** A short text under the card's top, such as the note sent with a request. */
+  note?: string | null;
+  /** The card's buttons. */
+  children?: ReactNode;
+};
+
+/** A card in the list: the hobby's picture, the title, when and where, and a status pill. */
+function MeetupCard({ category, title, meta, status, look, hint, note, children }: MeetupCardProps) {
+  const fx = useEffects();
+  const colors = fx.meetups.status[look.tone];
+
+  return (
+    <View
+      role="listitem"
+      style={[
+        styles.card,
+        {
+          backgroundColor: fx.meetups.card,
+          borderColor: look.highlighted ? fx.meetups.highlight : fx.meetups.border,
+          opacity: look.faded ? fx.meetups.faded : 1,
+        },
+      ]}>
+      <View style={styles.cardTop}>
+        <HobbyPicture category={category} />
+        <View style={styles.cardText}>
+          <ThemedText style={styles.title}>{title}</ThemedText>
+          <ThemedText themeColor="textSecondary" style={styles.meta}>
+            {meta}
+          </ThemedText>
+          <View style={styles.statusRow}>
+            <View style={[styles.status, { backgroundColor: colors.background }]}>
+              <ThemedText style={[styles.statusText, { color: colors.text }]}>{status}</ThemedText>
+            </View>
+            {hint ? <View style={styles.hint}>{hint}</View> : null}
+          </View>
+        </View>
+      </View>
+      {note ? (
+        <ThemedText style={[styles.note, { backgroundColor: fx.meetups.note, color: fx.card.meta }]}>{note}</ThemedText>
+      ) : null}
+      {children ? <View style={styles.actions}>{children}</View> : null}
+    </View>
+  );
+}
+
+/** The hobby's 3D picture, or an icon on a tint for a hobby without one. */
+function HobbyPicture({ category }: { category: CategorySlug | null }) {
+  const fx = useEffects();
+  const picture = category ? HOBBY_IMAGES[category] : undefined;
+  return (
+    <View aria-hidden style={styles.picture}>
+      {picture ? (
+        <Image source={picture} style={styles.picture} contentFit="contain" />
+      ) : (
+        <View style={[styles.picture, styles.pictureFallback, { backgroundColor: `${fx.card.icon}14` }]}>
+          <Icon name={ICONS.hobby} color={fx.card.icon} size={24} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  tabs: {
+    flexDirection: 'row',
+    gap: 4,
+    padding: 4,
+    borderRadius: 16,
+  },
+  tab: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  // Long names in some languages wrap to a second line on narrow phones instead of being cut.
+  tabText: {
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: 800,
+    textAlign: 'center',
+  },
+  list: {
+    gap: 12,
+  },
+  card: {
+    gap: 12,
+    padding: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  cardTop: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  picture: {
+    width: 48,
+    height: 48,
+  },
+  pictureFallback: {
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
+  },
+  title: {
+    fontSize: 16,
+    lineHeight: 20,
+    fontWeight: 700,
+  },
+  meta: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  status: {
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+  },
+  statusText: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: 800,
+  },
+  // The «?» keeps its full touch area without making the row taller.
+  hint: {
+    marginVertical: -10,
+  },
+  note: {
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  action: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+  },
+  actionText: {
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: 700,
+  },
+  message: {
+    alignItems: 'center',
+    gap: Spacing.three,
+    paddingTop: Spacing.five,
+    paddingHorizontal: Spacing.three,
+  },
+  center: {
+    textAlign: 'center',
+  },
+  loading: {
+    marginTop: Spacing.five,
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+});

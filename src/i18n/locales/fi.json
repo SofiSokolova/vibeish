@@ -40,8 +40,33 @@
     "dayTimeTbd": "{{day}} · aika sovitaan chatissa"
   },
   "meetups": {
-    "title": "Omat tapaamiset",
-    "body": "Omat tapaamisesi ja liittymispyyntösi samassa paikassa."
+    "title": "Tapaamiset",
+    "mine": "Omat tapaamiset",
+    "requests": "Omat pyynnöt",
+    "spotsLeft": "vapaita paikkoja: {{left}}",
+    "hostedBy": "järjestäjä: {{name}}",
+    "status": {
+      "review": "Tarkistettavana",
+      "rejected": "Ei läpäissyt tarkistusta",
+      "live": "Syötteessä",
+      "newRequests": "Uusia pyyntöjä: {{number}}",
+      "full": "Ryhmä on koossa · {{taken}}/{{total}}",
+      "cancelled": "Peruttu",
+      "waiting": "Odottaa vastausta",
+      "invited": "Sinut kutsuttiin!",
+      "declined": "Ei tällä kertaa",
+      "noSpots": "Ei vapaita paikkoja"
+    },
+    "reviewHintLabel": "Mitä seuraavaksi",
+    "reviewHint": "Yleensä se kestää pari minuuttia, sitten tapaaminen näkyy syötteessä.",
+    "yourNote": "Viestisi: ”{{note}}”",
+    "withdraw": "Peru pyyntö",
+    "withdrawTitle": "Perutko pyynnön?",
+    "withdrawBody": "Tähän tapaamiseen et voi enää pyytää päästä mukaan.",
+    "withdrawConfirm": "Peru",
+    "mineEmpty": "Täällä näkyvät tapaamiset, jotka luot.",
+    "requestsEmpty": "Täällä näkyvät tapaamiset, joihin pyydät päästä mukaan.",
+    "loadError": "Tapaamisia ei voitu ladata. Tarkista internetyhteys ja yritä uudelleen."
   },
   "create": {
     "title": "Uusi tapaaminen",

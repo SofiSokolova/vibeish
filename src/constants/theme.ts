@@ -120,6 +120,26 @@ export const Effects = {
     bar: { background: '#FFFFFFCC', border: '#14102B14' },
     /** The side menu that slides in over the feed, and the shade over the rest of the screen. */
     menu: { background: '#FFFFFF', border: '#C8148F40', shadow: '10px 0 40px #6A2CFF26', backdrop: '#14102B66' },
+    /**
+     * The meetups screen: its cards, the pink border of one with new requests, how much a card
+     * that is over fades, the glow of the chosen tab, and status pills as text on a tint.
+     */
+    meetups: {
+      card: '#FFFFFF',
+      border: '#14102B14',
+      highlight: '#C8148F55',
+      faded: 0.7,
+      note: '#14102B08',
+      tabGlow: '0 6px 16px #6A2CFF33',
+      status: {
+        pink: { text: '#C8148F', background: '#C8148F14' },
+        cyan: { text: '#00788A', background: '#00B8D41A' },
+        green: { text: '#16753F', background: '#16753F14' },
+        yellow: { text: '#8F5B00', background: '#FFC83D2E' },
+        neutral: { text: '#4A4466', background: '#14102B0F' },
+        muted: { text: '#4A4466', background: '#14102B0A' },
+      },
+    },
   },
   dark: {
     screenGlow: 'radial-gradient(ellipse 90% 50% at 50% 0%, #2A0B4A 0%, #07060F 70%)',
@@ -157,6 +177,22 @@ export const Effects = {
     create: { background: 'linear-gradient(135deg, #FF2BD6, #6A2CFF)', icon: '#FFFFFF' },
     bar: { background: '#07060FCC', border: '#22F3FF22' },
     menu: { background: '#0D0B1D', border: '#FF2BD666', shadow: '10px 0 40px #FF2BD633', backdrop: '#000000A6' },
+    meetups: {
+      card: '#0D0B1D',
+      border: '#EFEAFF1F',
+      highlight: '#FF2BD655',
+      faded: 0.6,
+      note: '#FFFFFF08',
+      tabGlow: '0 0 16px #FF2BD655',
+      status: {
+        pink: { text: '#FF2BD6', background: '#FF2BD626' },
+        cyan: { text: '#22F3FF', background: '#22F3FF14' },
+        green: { text: '#3DFF9A', background: '#3DFF9A1F' },
+        yellow: { text: '#FFC83D', background: '#FFC83D1F' },
+        neutral: { text: '#CFC6EF', background: '#EFEAFF1A' },
+        muted: { text: '#A99FD6', background: '#EFEAFF14' },
+      },
+    },
   },
 } as const;
 

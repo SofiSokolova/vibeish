@@ -141,7 +141,7 @@ export function SideMenu({ visible, onClose }: SideMenuProps) {
             <View style={styles.links}>
               <MenuLink
                 icon={ICONS.meetups}
-                label={t('meetups.title')}
+                label={t('meetups.mine')}
                 color={theme.brandPink}
                 onPress={() => open('/meetups')}
               />

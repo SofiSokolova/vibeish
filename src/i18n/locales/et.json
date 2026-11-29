@@ -40,8 +40,33 @@
     "dayTimeTbd": "{{day}} · aja lepime kokku vestluses"
   },
   "meetups": {
-    "title": "Minu kohtumised",
-    "body": "Sinu kohtumised ja liitumissoovid ühes kohas."
+    "title": "Kohtumised",
+    "mine": "Minu kohtumised",
+    "requests": "Minu soovid",
+    "spotsLeft": "vabu kohti: {{left}}",
+    "hostedBy": "korraldab {{name}}",
+    "status": {
+      "review": "Ülevaatusel",
+      "rejected": "Ei läbinud ülevaatust",
+      "live": "Voos",
+      "newRequests": "Uusi soove: {{number}}",
+      "full": "Grupp on koos · {{taken}}/{{total}}",
+      "cancelled": "Tühistatud",
+      "waiting": "Ootab vastust",
+      "invited": "Sind kutsuti!",
+      "declined": "Seekord mitte",
+      "noSpots": "Vabu kohti pole"
+    },
+    "reviewHintLabel": "Mis edasi saab",
+    "reviewHint": "Tavaliselt võtab see paar minutit, siis ilmub kohtumine voogu.",
+    "yourNote": "Sinu sõnum: „{{note}}“",
+    "withdraw": "Võta soov tagasi",
+    "withdrawTitle": "Kas võtad soovi tagasi?",
+    "withdrawBody": "Sellele kohtumisele ei saa sa uuesti soovi saata.",
+    "withdrawConfirm": "Võta tagasi",
+    "mineEmpty": "Siia ilmuvad kohtumised, mille sa lood.",
+    "requestsEmpty": "Siia ilmuvad kohtumised, millega soovid liituda.",
+    "loadError": "Kohtumisi ei õnnestunud laadida. Kontrolli internetiühendust ja proovi uuesti."
   },
   "create": {
     "title": "Uus kohtumine",
