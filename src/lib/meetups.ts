@@ -2,6 +2,30 @@ import { CATEGORIES, type CategorySlug } from '@/constants/categories';
 import { SKILL_LEVELS, type SkillLevel } from '@/constants/skill-levels';
 import { supabase } from '@/lib/supabase';
 
+/** A meetup's own status (`listings.status`). */
+export const ListingStatus = {
+  Open: 'open',
+  Cancelled: 'cancelled',
+} as const;
+export type ListingStatus = (typeof ListingStatus)[keyof typeof ListingStatus];
+
+/** Where moderation stands with a meetup (`listings.moderation_status`). */
+export const ModerationStatus = {
+  Pending: 'pending',
+  Approved: 'approved',
+  Rejected: 'rejected',
+} as const;
+export type ModerationStatus = (typeof ModerationStatus)[keyof typeof ModerationStatus];
+
+/** Where a request to join stands (`applications.status`). */
+export const ApplicationStatus = {
+  Pending: 'pending',
+  Accepted: 'accepted',
+  Declined: 'declined',
+  Withdrawn: 'withdrawn',
+} as const;
+export type ApplicationStatus = (typeof ApplicationStatus)[keyof typeof ApplicationStatus];
+
 /** What a card on the meetups screen shows about any meetup. */
 type MeetupBasics = {
   id: string;
@@ -14,8 +38,19 @@ type MeetupBasics = {
   placeName: string;
 };
 
-/** Where a meetup the person created stands, shown as its status. */
-export type MeetupState = 'review' | 'rejected' | 'live' | 'requests' | 'full' | 'cancelled';
+/**
+ * Where a meetup the person created stands, shown as its status. The values name the statuses in
+ * the locale files (`meetups.status.<state>`).
+ */
+export const MeetupState = {
+  Review: 'review',
+  Rejected: 'rejected',
+  Live: 'live',
+  Requests: 'requests',
+  Full: 'full',
+  Cancelled: 'cancelled',
+} as const;
+export type MeetupState = (typeof MeetupState)[keyof typeof MeetupState];
 
 /** A meetup the person created. */
 export type MyMeetup = MeetupBasics & {
@@ -32,8 +67,18 @@ export type MyMeetup = MeetupBasics & {
   rejectionReason: string | null;
 };
 
-/** Where the person's request to join someone else's meetup stands, shown as its status. */
-export type RequestState = 'waiting' | 'invited' | 'declined' | 'noSpots' | 'cancelled';
+/**
+ * Where the person's request to join someone else's meetup stands, shown as its status. The
+ * values name the statuses in the locale files (`meetups.status.<state>`).
+ */
+export const RequestState = {
+  Waiting: 'waiting',
+  Invited: 'invited',
+  Declined: 'declined',
+  NoSpots: 'noSpots',
+  Cancelled: 'cancelled',
+} as const;
+export type RequestState = (typeof RequestState)[keyof typeof RequestState];
 
 /** The person's request to join someone else's meetup. */
 export type MyRequest = {
@@ -68,7 +113,7 @@ export async function loadMyMeetups(userId: string, since: Date): Promise<MyMeet
       )
       .eq('author_id', userId)
       // Only the requests still waiting for an answer come along.
-      .eq('applications.status', 'pending')
+      .eq('applications.status', ApplicationStatus.Pending)
       .gte('starts_at', since.toISOString())
       .order('starts_at');
     if (error) return null;
@@ -96,12 +141,12 @@ export async function loadMyMeetups(userId: string, since: Date): Promise<MyMeet
 }
 
 function meetupState(status: string, moderation: string, full: boolean, newRequests: number): MeetupState {
-  if (status === 'cancelled') return 'cancelled';
-  if (moderation === 'pending') return 'review';
-  if (moderation === 'rejected') return 'rejected';
+  if (status === ListingStatus.Cancelled) return MeetupState.Cancelled;
+  if (moderation === ModerationStatus.Pending) return MeetupState.Review;
+  if (moderation === ModerationStatus.Rejected) return MeetupState.Rejected;
   // A full group takes nobody else, so requests left over cannot be answered.
-  if (full) return 'full';
-  return newRequests > 0 ? 'requests' : 'live';
+  if (full) return MeetupState.Full;
+  return newRequests > 0 ? MeetupState.Requests : MeetupState.Live;
 }
 
 /**
@@ -117,7 +162,7 @@ export async function loadMyRequests(userId: string, since: Date): Promise<MyReq
         'id, status, note, listings!inner(id, category, title, starts_at, time_tbd, place_name, status, group_max, already_going, accepted_count, author:profiles!listings_author_id_fkey(display_name))',
       )
       .eq('applicant_id', userId)
-      .neq('status', 'withdrawn')
+      .neq('status', ApplicationStatus.Withdrawn)
       .gte('listings.starts_at', since.toISOString());
     if (error) return null;
     return data
@@ -146,11 +191,11 @@ export async function loadMyRequests(userId: string, since: Date): Promise<MyReq
 }
 
 function requestState(status: string, listingStatus: string, full: boolean): RequestState {
-  if (listingStatus === 'cancelled') return 'cancelled';
-  if (status === 'accepted') return 'invited';
-  if (status === 'declined') return 'declined';
+  if (listingStatus === ListingStatus.Cancelled) return RequestState.Cancelled;
+  if (status === ApplicationStatus.Accepted) return RequestState.Invited;
+  if (status === ApplicationStatus.Declined) return RequestState.Declined;
   // The group filled up before the author answered.
-  return full ? 'noSpots' : 'waiting';
+  return full ? RequestState.NoSpots : RequestState.Waiting;
 }
 
 /** Withdraws a request to join. Returns what went wrong, or null when it worked. */
@@ -202,12 +247,18 @@ function skillLevel(value: number | null | undefined): SkillLevel | null {
   return SKILL_LEVELS.find((level) => level.value === value)?.value ?? null;
 }
 
+/** What loadMeetupRequests() gives when the person has no such meetup. */
+export const MISSING_MEETUP = 'missing';
+
 /**
  * One of the person's meetups with the people invited and the requests that wait for an
- * answer, each with the person's level in the meetup's hobby. 'missing' when there is no such
- * meetup of theirs, null when it could not be loaded.
+ * answer, each with the person's level in the meetup's hobby. MISSING_MEETUP when there is no
+ * such meetup of theirs, null when it could not be loaded.
  */
-export async function loadMeetupRequests(userId: string, listingId: string): Promise<MeetupRequests | 'missing' | null> {
+export async function loadMeetupRequests(
+  userId: string,
+  listingId: string,
+): Promise<MeetupRequests | typeof MISSING_MEETUP | null> {
   try {
     const { data, error } = await supabase
       .from('listings')
@@ -215,15 +266,15 @@ export async function loadMeetupRequests(userId: string, listingId: string): Pro
         'id, author_id, title, category, group_max, already_going, accepted_count, applications(id, status, note, created_at, applicant:profiles!applications_applicant_id_fkey(id, display_name, avatar_path, languages))',
       )
       .eq('id', listingId)
-      .in('applications.status', ['pending', 'accepted'])
+      .in('applications.status', [ApplicationStatus.Pending, ApplicationStatus.Accepted])
       .maybeSingle();
     if (error) return null;
-    if (!data || data.author_id !== userId) return 'missing';
+    if (!data || data.author_id !== userId) return MISSING_MEETUP;
 
     const requests = data.applications
       .filter((request) => request.applicant)
       .sort((a, b) => a.created_at.localeCompare(b.created_at));
-    const pending = requests.filter((request) => request.status === 'pending');
+    const pending = requests.filter((request) => request.status === ApplicationStatus.Pending);
 
     // Levels in the meetup's hobby, for the people still waiting for an answer.
     const levels = new Map<string, SkillLevel | null>();
@@ -248,7 +299,7 @@ export async function loadMeetupRequests(userId: string, listingId: string): Pro
       alreadyGoing: data.already_going,
       going: data.already_going + data.accepted_count,
       invited: requests
-        .filter((request) => request.status === 'accepted')
+        .filter((request) => request.status === ApplicationStatus.Accepted)
         .map(({ applicant }) => ({
           userId: applicant.id,
           name: applicant.display_name,

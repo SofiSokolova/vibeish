@@ -8,11 +8,12 @@
  * Run: npm run db:test
  */
 
-import { PGlite } from '@electric-sql/pglite';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { PGlite } from '@electric-sql/pglite';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const migrationsDir = path.join(root, 'supabase', 'migrations');

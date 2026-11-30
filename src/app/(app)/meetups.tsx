@@ -21,37 +21,51 @@ import { formatDay, formatWhen } from '@/lib/feed';
 import {
   loadMyMeetups,
   loadMyRequests,
+  MeetupState,
+  RequestState,
   withdrawRequest,
-  type MeetupState,
   type MyMeetup,
   type MyRequest,
-  type RequestState,
 } from '@/lib/meetups';
 
-type Tab = 'mine' | 'requests';
-const TABS: Tab[] = ['mine', 'requests'];
+/** The screen's two tabs; the values name them in the locale files (`meetups.<tab>`). */
+const Tab = {
+  Mine: 'mine',
+  Requests: 'requests',
+} as const;
+type Tab = (typeof Tab)[keyof typeof Tab];
+
+const TABS = Object.values(Tab);
 
 /** The colors of a status pill (see `Effects.meetups.status`). */
-type Tone = 'pink' | 'cyan' | 'green' | 'yellow' | 'neutral' | 'muted';
+const Tone = {
+  Pink: 'pink',
+  Cyan: 'cyan',
+  Green: 'green',
+  Yellow: 'yellow',
+  Neutral: 'neutral',
+  Muted: 'muted',
+} as const;
+type Tone = (typeof Tone)[keyof typeof Tone];
 
 /** How a card looks in each state: a meetup that is over for the person fades. */
 type Look = { tone: Tone; highlighted?: boolean; faded?: boolean };
 
 const MEETUP_LOOKS: Record<MeetupState, Look> = {
-  review: { tone: 'neutral' },
-  rejected: { tone: 'muted', faded: true },
-  live: { tone: 'cyan' },
-  requests: { tone: 'pink', highlighted: true },
-  full: { tone: 'green' },
-  cancelled: { tone: 'muted', faded: true },
+  [MeetupState.Review]: { tone: Tone.Neutral },
+  [MeetupState.Rejected]: { tone: Tone.Muted, faded: true },
+  [MeetupState.Live]: { tone: Tone.Cyan },
+  [MeetupState.Requests]: { tone: Tone.Pink, highlighted: true },
+  [MeetupState.Full]: { tone: Tone.Green },
+  [MeetupState.Cancelled]: { tone: Tone.Muted, faded: true },
 };
 
 const REQUEST_LOOKS: Record<RequestState, Look> = {
-  waiting: { tone: 'yellow' },
-  invited: { tone: 'green' },
-  declined: { tone: 'muted', faded: true },
-  noSpots: { tone: 'muted', faded: true },
-  cancelled: { tone: 'muted', faded: true },
+  [RequestState.Waiting]: { tone: Tone.Yellow },
+  [RequestState.Invited]: { tone: Tone.Green },
+  [RequestState.Declined]: { tone: Tone.Muted, faded: true },
+  [RequestState.NoSpots]: { tone: Tone.Muted, faded: true },
+  [RequestState.Cancelled]: { tone: Tone.Muted, faded: true },
 };
 
 /** One load's answer, so a late answer for another person or attempt is ignored. */
@@ -71,7 +85,7 @@ export default function MeetupsScreen() {
   const theme = useTheme();
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
-  const [tab, setTab] = useState<Tab>('mine');
+  const [tab, setTab] = useState<Tab>(Tab.Mine);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -146,7 +160,7 @@ export default function MeetupsScreen() {
     ) : (
       <ActivityIndicator color={theme.textSecondary} style={styles.loading} />
     );
-  } else if (tab === 'mine') {
+  } else if (tab === Tab.Mine) {
     content =
       data.mine.length > 0 ? (
         <View role="list" style={styles.list}>
@@ -253,21 +267,23 @@ function useWhen(startsAt: Date, timeTbd: boolean, now: Date): string {
 function MyMeetupCard({ meetup, now }: { meetup: MyMeetup; now: Date }) {
   const { t } = useTranslation();
   const when = useWhen(meetup.startsAt, meetup.timeTbd, now);
-  const open = meetup.state === 'live' || meetup.state === 'requests';
+  const open = meetup.state === MeetupState.Live || meetup.state === MeetupState.Requests;
   const meta = [when, meetup.placeName];
   if (open) {
     // A no-break space keeps the number on the line of the words before it.
     meta.push(t('meetups.spotsLeft', { left: meetup.groupMax - meetup.going }).replace(/ (?=\S+$)/, '\u00A0'));
   }
 
-  const status =
-    meetup.state === 'requests'
-      ? t('meetups.status.newRequests', { number: meetup.newRequests })
-      : meetup.state === 'full'
-        ? t('meetups.status.full', { taken: meetup.going, total: meetup.groupMax })
-        : t(`meetups.status.${meetup.state}`);
+  let status: string;
+  if (meetup.state === MeetupState.Requests) {
+    status = t('meetups.status.newRequests', { number: meetup.newRequests });
+  } else if (meetup.state === MeetupState.Full) {
+    status = t('meetups.status.full', { taken: meetup.going, total: meetup.groupMax });
+  } else {
+    status = t(`meetups.status.${meetup.state}`);
+  }
   // The requests open once there is someone to answer or someone already invited.
-  const approved = open || meetup.state === 'full';
+  const approved = open || meetup.state === MeetupState.Full;
   const hasRequests = approved && (meetup.newRequests > 0 || meetup.invited > 0);
 
   return (
@@ -278,11 +294,11 @@ function MyMeetupCard({ meetup, now }: { meetup: MyMeetup; now: Date }) {
       status={status}
       look={MEETUP_LOOKS[meetup.state]}
       hint={
-        meetup.state === 'review' ? (
+        meetup.state === MeetupState.Review ? (
           <HintButton label={t('meetups.reviewHintLabel')} hint={t('meetups.reviewHint')} />
         ) : null
       }
-      note={meetup.state === 'rejected' ? meetup.rejectionReason : null}>
+      note={meetup.state === MeetupState.Rejected ? meetup.rejectionReason : null}>
       {hasRequests ? (
         <CardAction
           label={t('requests.title')}
@@ -305,7 +321,7 @@ function MyRequestCard({ request, now, onWithdraw }: { request: MyRequest; now: 
   const when = useWhen(meetup.startsAt, meetup.timeTbd, now);
   const meta = [when, meetup.placeName];
   if (meetup.organizer) meta.push(t('meetups.hostedBy', { name: meetup.organizer }));
-  const waiting = request.state === 'waiting';
+  const waiting = request.state === RequestState.Waiting;
 
   return (
     <MeetupCard

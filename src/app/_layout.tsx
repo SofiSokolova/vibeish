@@ -17,7 +17,7 @@ import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { ProfileLoadError } from '@/components/profile-load-error';
 import { AppFont, Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { AuthProvider, useAuth } from '@/lib/auth';
+import { AuthProvider, ProfileStatus, useAuth } from '@/lib/auth';
 import { MyProfileProvider } from '@/lib/my-profile';
 
 // The splash screen stays up until the font has loaded and we know whether to show sign-in,
@@ -95,20 +95,20 @@ function RootNavigator() {
   return (
     <>
       <AnimatedSplashOverlay />
-      {signedIn && profileStatus === 'error' ? (
+      {signedIn && profileStatus === ProfileStatus.Error ? (
         <ProfileLoadError />
       ) : (
         <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Protected guard={signedIn && profileStatus === 'complete'}>
+          <Stack.Protected guard={signedIn && profileStatus === ProfileStatus.Complete}>
             <Stack.Screen name="(app)" />
             {/* Opens over the tabs, without the tab bar. */}
             <Stack.Screen name="edit-profile" />
           </Stack.Protected>
-          <Stack.Protected guard={signedIn && profileStatus === 'missing'}>
+          <Stack.Protected guard={signedIn && profileStatus === ProfileStatus.Missing}>
             <Stack.Screen name="onboarding" />
           </Stack.Protected>
           {/* Stays open while the profile of someone who has just signed in is being checked. */}
-          <Stack.Protected guard={!signedIn || profileStatus === 'loading'}>
+          <Stack.Protected guard={!signedIn || profileStatus === ProfileStatus.Loading}>
             <Stack.Screen name="sign-in" />
           </Stack.Protected>
         </Stack>

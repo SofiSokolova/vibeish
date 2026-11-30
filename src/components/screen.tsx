@@ -49,12 +49,15 @@ export function Screen({
   const sides = { paddingLeft: insets.left + Spacing.four, paddingRight: insets.right + Spacing.four };
   // Keeps a centred title in the middle when only one side has a button.
   const spacer = <View style={styles.spacer} />;
+  let start: ReactNode = null;
+  if (back) start = <BackButton close={back === 'close'} />;
+  else if (centerTitle && action) start = spacer;
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background, backgroundImage: fx.screenGlow ?? undefined }]}>
       <View style={[styles.header, sides, { paddingTop: insets.top + Spacing.three }]}>
         <View style={styles.headerRow}>
-          {back ? <BackButton close={back === 'close'} /> : centerTitle && action ? spacer : null}
+          {start}
           {subtitle ? (
             <View style={styles.titles}>
               <ThemedText role="heading" style={styles.stackedTitle}>

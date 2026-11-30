@@ -17,7 +17,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { isNetworkFailure } from '@/lib/auth-errors';
 import { pickPhoto, preparePhoto, type PreparedPhoto } from '@/lib/avatar';
-import { profileFields, useMyProfile, type MyProfile } from '@/lib/my-profile';
+import { profileFields, ProfileLoadStatus, useMyProfile, type MyProfile } from '@/lib/my-profile';
 
 // The same limits as the profiles table.
 const MAX_NAME_LENGTH = 50;
@@ -49,7 +49,7 @@ export default function EditProfileScreen() {
 
   return (
     <Screen back title={t('editProfile.title')}>
-      {status === 'error' ? (
+      {status === ProfileLoadStatus.Error ? (
         <>
           <ThemedText themeColor="textSecondary">{t('loadError.body')}</ThemedText>
           <Button title={t('loadError.retry')} variant="secondary" onPress={reload} />
@@ -223,13 +223,10 @@ function usePhotoEditor(name: string) {
     const error = await setPhoto(pendingPhoto.kind === 'new' ? pendingPhoto.data : null);
     setPhotoBusy(false);
     if (error) {
-      setPhotoError(
-        isNetworkFailure(error)
-          ? 'common.errors.network'
-          : pendingPhoto.kind === 'new'
-            ? 'editProfile.photoFailed'
-            : 'common.errors.generic'
-      );
+      let key: PhotoErrorKey = 'common.errors.generic';
+      if (isNetworkFailure(error)) key = 'common.errors.network';
+      else if (pendingPhoto.kind === 'new') key = 'editProfile.photoFailed';
+      setPhotoError(key);
       return false;
     }
     setPendingPhoto(null);

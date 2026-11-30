@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,10 +18,15 @@ import { CITIES, type CitySlug } from '@/constants/cities';
 import { ICONS } from '@/constants/icons';
 import { Spacing } from '@/constants/theme';
 import { useEffects, useTheme } from '@/hooks/use-theme';
-import { matchesDate, sampleListings, type DateFilter, type FeedItem, type SwipeDirection } from '@/lib/feed';
+import { matchesDate, sampleListings, SwipeDirection, type DateFilter, type FeedItem } from '@/lib/feed';
 import { useMyProfile } from '@/lib/my-profile';
 
-type FeedView = 'feed' | 'map';
+/** The feed's two views, switched by the tabs under the header. */
+const FeedView = {
+  Feed: 'feed',
+  Map: 'map',
+} as const;
+type FeedView = (typeof FeedView)[keyof typeof FeedView];
 
 /** The main screen: listings near you, as cards to swipe or, later, on a map. */
 export default function FeedScreen() {
@@ -29,7 +34,7 @@ export default function FeedScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { profile } = useMyProfile();
-  const [view, setView] = useState<FeedView>('feed');
+  const [view, setView] = useState<FeedView>(FeedView.Feed);
   const [menuOpen, setMenuOpen] = useState(false);
   const [now] = useState(() => new Date());
   // Until the feed loads real listings, development builds show the ones from the design.
@@ -46,7 +51,34 @@ export default function FeedScreen() {
 
   function handleSwiped(item: FeedItem, direction: SwipeDirection) {
     setSwiped((ids) => [...ids, item.id]);
-    setSent(direction === 'right');
+    setSent(direction === SwipeDirection.Right);
+  }
+
+  let content: ReactNode;
+  if (view === FeedView.Map) {
+    content = (
+      <View style={styles.message}>
+        <ThemedText themeColor="textSecondary" style={styles.center}>
+          {t('feed.mapSoon')}
+        </ThemedText>
+      </View>
+    );
+  } else if (shown.length > 0) {
+    content = (
+      <View style={styles.deck}>
+        <SwipeDeck items={shown} now={now} sent={sent} onSwiped={handleSwiped} />
+      </View>
+    );
+  } else {
+    content = (
+      <View style={styles.message}>
+        <SentStatus visible={sent} />
+        <ThemedText themeColor="textSecondary" style={styles.center}>
+          {left.length > 0 ? t('feed.emptyFiltered') : t('feed.empty')}
+        </ThemedText>
+        <Button title={t('feed.createOwn')} onPress={() => router.push('/create')} />
+      </View>
+    );
   }
 
   return (
@@ -65,8 +97,8 @@ export default function FeedScreen() {
         </View>
 
         <View role="tablist" style={styles.tabs}>
-          <ViewTab label={t('tabs.feed')} selected={view === 'feed'} onPress={() => setView('feed')} />
-          <ViewTab label={t('tabs.map')} selected={view === 'map'} onPress={() => setView('map')} />
+          <ViewTab label={t('tabs.feed')} selected={view === FeedView.Feed} onPress={() => setView(FeedView.Feed)} />
+          <ViewTab label={t('tabs.map')} selected={view === FeedView.Map} onPress={() => setView(FeedView.Map)} />
         </View>
 
         <FeedFilters
@@ -82,25 +114,7 @@ export default function FeedScreen() {
           }}
         />
 
-        {view === 'map' ? (
-          <View style={styles.message}>
-            <ThemedText themeColor="textSecondary" style={styles.center}>
-              {t('feed.mapSoon')}
-            </ThemedText>
-          </View>
-        ) : shown.length > 0 ? (
-          <View style={styles.deck}>
-            <SwipeDeck items={shown} now={now} sent={sent} onSwiped={handleSwiped} />
-          </View>
-        ) : (
-          <View style={styles.message}>
-            <SentStatus visible={sent} />
-            <ThemedText themeColor="textSecondary" style={styles.center}>
-              {left.length > 0 ? t('feed.emptyFiltered') : t('feed.empty')}
-            </ThemedText>
-            <Button title={t('feed.createOwn')} onPress={() => router.push('/create')} />
-          </View>
-        )}
+        {content}
 
         <FeedBottomBar />
       </View>

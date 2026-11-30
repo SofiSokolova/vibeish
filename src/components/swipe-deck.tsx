@@ -18,7 +18,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { ICONS } from '@/constants/icons';
 import { useEffects } from '@/hooks/use-theme';
-import type { FeedItem, SwipeDirection } from '@/lib/feed';
+import { SwipeDirection, type FeedItem } from '@/lib/feed';
 
 /** How far a card has to be dragged, or how fast thrown, for letting go to send it away. */
 const SWIPE_DISTANCE = 110;
@@ -91,7 +91,7 @@ export function SwipeDeck({ items, now, sent, onSwiped }: SwipeDeckProps) {
 
       <View style={styles.actions}>
         <ActionButton
-          direction="left"
+          direction={SwipeDirection.Left}
           drag={drag}
           icon={ICONS.nah}
           label={t('feed.nah')}
@@ -99,10 +99,10 @@ export function SwipeDeck({ items, now, sent, onSwiped }: SwipeDeckProps) {
           surface={{ backgroundColor: fx.nah.background, borderColor: fx.nah.border, boxShadow: fx.nah.shadow }}
           iconColor={fx.nah.icon}
           labelColor={fx.nah.label}
-          onPress={() => topCard.current?.swipe('left')}
+          onPress={() => topCard.current?.swipe(SwipeDirection.Left)}
         />
         <ActionButton
-          direction="right"
+          direction={SwipeDirection.Right}
           drag={drag}
           icon={ICONS.vibe}
           label={t('feed.vibe')}
@@ -110,7 +110,7 @@ export function SwipeDeck({ items, now, sent, onSwiped }: SwipeDeckProps) {
           surface={{ backgroundImage: fx.vibe.background, borderColor: fx.vibe.border, boxShadow: fx.vibe.shadow }}
           iconColor={fx.vibe.icon}
           labelColor={fx.vibe.label}
-          onPress={() => topCard.current?.swipe('right')}
+          onPress={() => topCard.current?.swipe(SwipeDirection.Right)}
         />
       </View>
     </View>
@@ -142,7 +142,7 @@ function SwipeCard({ ref, item, now, drag, onSwiped }: SwipeCardProps) {
     leaving.set(true);
     drag.set(withTiming(0, { duration: LEAVE_MS }));
     x.set(
-      withTiming(direction === 'right' ? away : -away, { duration: LEAVE_MS }, (finished) => {
+      withTiming(direction === SwipeDirection.Right ? away : -away, { duration: LEAVE_MS }, (finished) => {
         if (finished) scheduleOnRN(onSwiped, direction);
       }),
     );
@@ -166,7 +166,7 @@ function SwipeCard({ ref, item, now, drag, onSwiped }: SwipeCardProps) {
       const { translationX, velocityX } = event;
       const thrown = Math.abs(velocityX) > SWIPE_VELOCITY && Math.sign(velocityX) === Math.sign(translationX);
       if (Math.abs(translationX) > SWIPE_DISTANCE || thrown) {
-        leave(translationX > 0 ? 'right' : 'left');
+        leave(translationX > 0 ? SwipeDirection.Right : SwipeDirection.Left);
       } else {
         x.set(withSpring(0));
         drag.set(withSpring(0));
@@ -219,7 +219,7 @@ function ActionButton({
   onPress,
 }: ActionButtonProps) {
   const style = useAnimatedStyle(() => {
-    const toward = direction === 'right' ? drag.get() : -drag.get();
+    const toward = direction === SwipeDirection.Right ? drag.get() : -drag.get();
     return { transform: [{ scale: interpolate(toward, [0, SWIPE_DISTANCE], [1, 1.12], Extrapolation.CLAMP) }] };
   });
 

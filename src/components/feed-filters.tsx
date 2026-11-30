@@ -10,7 +10,7 @@ import { CITIES, type CitySlug } from '@/constants/cities';
 import { ICONS } from '@/constants/icons';
 import { Spacing } from '@/constants/theme';
 import { useEffects } from '@/hooks/use-theme';
-import type { DateFilter } from '@/lib/feed';
+import { DateFilter } from '@/lib/feed';
 
 /** Makes the 36-point chips easier to hit. */
 const HIT_SLOP = 4;
@@ -73,13 +73,13 @@ export function FeedFilters({ city, onCityChange, date, onDateChange }: FeedFilt
 
         <DateChip
           label={t('feed.today')}
-          checked={date === 'today'}
-          onPress={() => onDateChange(date === 'today' ? null : 'today')}
+          checked={date === DateFilter.Today}
+          onPress={() => onDateChange(date === DateFilter.Today ? null : DateFilter.Today)}
         />
         <DateChip
           label={t('feed.weekend')}
-          checked={date === 'weekend'}
-          onPress={() => onDateChange(date === 'weekend' ? null : 'weekend')}
+          checked={date === DateFilter.Weekend}
+          onPress={() => onDateChange(date === DateFilter.Weekend ? null : DateFilter.Weekend)}
         />
       </ScrollView>
 

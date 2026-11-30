@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
@@ -20,7 +20,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { isNetworkFailure } from '@/lib/auth-errors';
 import { sameHobbies, type HobbyChoices } from '@/lib/hobbies';
-import { profileFields, useMyProfile, type MyProfile } from '@/lib/my-profile';
+import { profileFields, ProfileLoadStatus, useMyProfile, type MyProfile } from '@/lib/my-profile';
 
 const AVATAR_SIZE = 96;
 
@@ -33,23 +33,28 @@ export default function ProfileScreen() {
   const theme = useTheme();
   const { profile, status, reload } = useMyProfile();
 
+  let content: ReactNode;
+  if (profile) {
+    content = <ProfileDetails profile={profile} />;
+  } else if (status === ProfileLoadStatus.Error) {
+    content = (
+      <View style={styles.section}>
+        <ThemedText type="smallBold">{t('loadError.title')}</ThemedText>
+        <ThemedText themeColor="textSecondary">{t('loadError.body')}</ThemedText>
+        <Button title={t('loadError.retry')} variant="secondary" onPress={reload} />
+      </View>
+    );
+  } else {
+    content = <ActivityIndicator color={theme.textSecondary} style={styles.loading} />;
+  }
+
   return (
     <Screen
       back
       centerTitle
       title={t('profile.title')}
       action={<RoundButton icon={ICONS.settings} label={t('settings.title')} onPress={() => router.push('/settings')} />}>
-      {profile ? (
-        <ProfileDetails profile={profile} />
-      ) : status === 'error' ? (
-        <View style={styles.section}>
-          <ThemedText type="smallBold">{t('loadError.title')}</ThemedText>
-          <ThemedText themeColor="textSecondary">{t('loadError.body')}</ThemedText>
-          <Button title={t('loadError.retry')} variant="secondary" onPress={reload} />
-        </View>
-      ) : (
-        <ActivityIndicator color={theme.textSecondary} style={styles.loading} />
-      )}
+      {content}
     </Screen>
   );
 }

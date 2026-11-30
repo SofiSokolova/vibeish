@@ -5,9 +5,9 @@ import { FieldError, HintButton } from '@/components/form-controls';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import type { CostType } from '@/lib/feed';
+import { CostType } from '@/lib/feed';
 
-const COST_TYPES: CostType[] = ['free', 'split', 'paid'];
+const COST_TYPES = Object.values(CostType);
 
 type Cost = { costType: CostType; costText: string };
 
@@ -48,7 +48,7 @@ export function CostField({ costType, costText, onChange, error }: CostFieldProp
           );
         })}
       </View>
-      {costType !== 'free' ? (
+      {costType !== CostType.Free ? (
         <View style={styles.amountRow}>
           <TextInput
             value={costText}

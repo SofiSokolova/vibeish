@@ -23,7 +23,7 @@ import { ICONS } from '@/constants/icons';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useEffects, useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
-import { setThemePreference } from '@/lib/theme-preference';
+import { setThemePreference, ThemePreference } from '@/lib/theme-preference';
 
 const MENU_WIDTH = 300;
 /** On narrow phones the dimmed feed still shows this much beside the menu. */
@@ -37,7 +37,7 @@ const CLOSE_DISTANCE = 80;
 const CLOSE_VELOCITY = 600;
 
 /** The menu offers only these two; following the device's theme is chosen in settings. */
-const MENU_THEMES = ['light', 'dark'] as const;
+const MENU_THEMES = [ThemePreference.Light, ThemePreference.Dark];
 
 type SideMenuProps = {
   visible: boolean;
@@ -180,7 +180,7 @@ function MenuFooter() {
   const [signingOut, setSigningOut] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
   // The theme on screen, whether it was chosen or follows the device.
-  const current = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const current = useColorScheme() === 'dark' ? ThemePreference.Dark : ThemePreference.Light;
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -215,7 +215,7 @@ function MenuFooter() {
                   pressed && styles.pressed,
                 ]}>
                 <Icon
-                  name={option === 'light' ? ICONS.themeLight : ICONS.themeDark}
+                  name={option === ThemePreference.Light ? ICONS.themeLight : ICONS.themeDark}
                   color={chosen ? fx.create.icon : theme.textSecondary}
                   size={20}
                 />

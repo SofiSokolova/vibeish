@@ -5,7 +5,13 @@ import i18n, { isAppLanguage } from '@/i18n';
 import { supabase } from '@/lib/supabase';
 
 /** Whether the signed-in person has finished onboarding, which is when their profile is created. */
-export type ProfileStatus = 'loading' | 'missing' | 'complete' | 'error';
+export const ProfileStatus = {
+  Loading: 'loading',
+  Missing: 'missing',
+  Complete: 'complete',
+  Error: 'error',
+} as const;
+export type ProfileStatus = (typeof ProfileStatus)[keyof typeof ProfileStatus];
 
 type AuthContextValue = {
   /** False until the saved session and, for a signed-in person, their profile have been checked once. */
@@ -35,7 +41,7 @@ export function useAuth() {
 type ProfileCheck = {
   userId: string;
   attempt: number;
-  status: Exclude<ProfileStatus, 'loading'>;
+  status: Exclude<ProfileStatus, typeof ProfileStatus.Loading>;
 };
 
 export function AuthProvider({ children }: PropsWithChildren) {
@@ -66,7 +72,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       .maybeSingle()
       .then(({ data, error }) => {
         if (!current) return;
-        setProfileCheck({ userId, attempt, status: error ? 'error' : data ? 'complete' : 'missing' });
+        const found = data ? ProfileStatus.Complete : ProfileStatus.Missing;
+        setProfileCheck({ userId, attempt, status: error ? ProfileStatus.Error : found });
         setIsReady(true);
       });
     return () => {
@@ -76,14 +83,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const latest = profileCheck?.userId === userId ? profileCheck : null;
   const isChecking = userId !== null && latest?.attempt !== attempt;
+  let profileStatus: ProfileStatus = ProfileStatus.Loading;
+  if (userId === null) profileStatus = ProfileStatus.Missing;
+  else if (!isChecking && latest) profileStatus = latest.status;
   // While a failed check is retried, keep reporting the error so the error screen stays up.
-  const profileStatus: ProfileStatus =
-    userId === null ? 'missing' : !isChecking && latest ? latest.status : latest?.status === 'error' ? 'error' : 'loading';
+  else if (latest?.status === ProfileStatus.Error) profileStatus = ProfileStatus.Error;
 
   // Keep the language in the profile in step with the app: the server writes emails and
   // notifications in it.
   useEffect(() => {
-    if (!userId || profileStatus !== 'complete') return;
+    if (!userId || profileStatus !== ProfileStatus.Complete) return;
     const save = (language: string) => {
       if (!isAppLanguage(language)) return;
       void supabase
@@ -104,10 +113,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
     isReady,
     session,
     profileStatus,
-    isRetrying: isChecking && profileStatus === 'error',
+    isRetrying: isChecking && profileStatus === ProfileStatus.Error,
     reloadProfile: () => setAttempt((count) => count + 1),
     markProfileComplete: () => {
-      if (userId) setProfileCheck({ userId, attempt, status: 'complete' });
+      if (userId) setProfileCheck({ userId, attempt, status: ProfileStatus.Complete });
     },
     signOut: async () => {
       const { error } = await supabase.auth.signOut({ scope: 'local' });

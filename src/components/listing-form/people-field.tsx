@@ -64,11 +64,8 @@ export function PeopleField({ alreadyGoing, groupMax, onChange }: PeopleFieldPro
                   ? { borderColor: color, backgroundColor: `${color}26` }
                   : { borderColor: theme.textSecondary, borderStyle: 'dashed' },
               ]}>
-              {you ? (
-                <ThemedText style={styles.you}>{t('create.you')}</ThemedText>
-              ) : taken ? (
-                <Icon name={ICONS.person} color={theme.picked} size={18} />
-              ) : null}
+              {you ? <ThemedText style={styles.you}>{t('create.you')}</ThemedText> : null}
+              {!you && taken ? <Icon name={ICONS.person} color={theme.picked} size={18} /> : null}
             </View>
           );
         })}

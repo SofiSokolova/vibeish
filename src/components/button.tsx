@@ -4,13 +4,15 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useEffects, useTheme } from '@/hooks/use-theme';
 
+/**
+ * `primary` for the main action of a screen, `accent` for one in the neon gradient (such as
+ * publishing a meetup), `secondary` for others, `link` for quiet text actions.
+ */
+type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'link';
+
 type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   title: string;
-  /**
-   * `primary` for the main action of a screen, `accent` for one in the neon gradient (such as
-   * publishing a meetup), `secondary` for others, `link` for quiet text actions.
-   */
-  variant?: 'primary' | 'accent' | 'secondary' | 'link';
+  variant?: ButtonVariant;
   /** Shows a spinner and ignores presses while an action is running. */
   loading?: boolean;
 };
@@ -20,20 +22,21 @@ export function Button({ title, variant = 'primary', loading = false, disabled, 
   const fx = useEffects();
   const inactive = Boolean(disabled) || loading;
 
-  const background =
-    variant === 'primary'
-      ? theme.text
-      : variant === 'secondary'
-        ? fx.glass
-        : 'transparent';
-  const color =
-    variant === 'primary'
-      ? theme.background
-      : variant === 'accent'
-        ? fx.create.icon
-        : variant === 'secondary'
-          ? theme.text
-          : theme.textSecondary;
+  // The accent button's gradient is a background image of its own.
+  const backgrounds: Record<ButtonVariant, string> = {
+    primary: theme.text,
+    accent: 'transparent',
+    secondary: fx.glass,
+    link: 'transparent',
+  };
+  const colors: Record<ButtonVariant, string> = {
+    primary: theme.background,
+    accent: fx.create.icon,
+    secondary: theme.text,
+    link: theme.textSecondary,
+  };
+  const background = backgrounds[variant];
+  const color = colors[variant];
 
   return (
     <Pressable

@@ -5,8 +5,15 @@ import { useSyncExternalStore } from 'react';
 import { Appearance, Platform } from 'react-native';
 
 /** Light (the day design), dark (the night design) or whatever the device uses. */
-export const THEME_PREFERENCES = ['light', 'dark', 'system'] as const;
-export type ThemePreference = (typeof THEME_PREFERENCES)[number];
+export const ThemePreference = {
+  Light: 'light',
+  Dark: 'dark',
+  System: 'system',
+} as const;
+export type ThemePreference = (typeof ThemePreference)[keyof typeof ThemePreference];
+
+/** The choices in the order settings show them. */
+export const THEME_PREFERENCES = Object.values(ThemePreference);
 
 const STORAGE_KEY = 'themePreference';
 const listeners = new Set<() => void>();
@@ -16,15 +23,15 @@ applyToNativeViews(current);
 function loadPreference(): ThemePreference {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    return saved === 'light' || saved === 'dark' ? saved : 'system';
+    return saved === ThemePreference.Light || saved === ThemePreference.Dark ? saved : ThemePreference.System;
   } catch {
-    return 'system';
+    return ThemePreference.System;
   }
 }
 
 /** Native views the app does not draw itself, like the keyboard, follow the choice too. The web has no such switch. */
 function applyToNativeViews(preference: ThemePreference) {
-  if (Platform.OS !== 'web') Appearance.setColorScheme(preference === 'system' ? 'unspecified' : preference);
+  if (Platform.OS !== 'web') Appearance.setColorScheme(preference === ThemePreference.System ? 'unspecified' : preference);
 }
 
 /** Switches the app's colors at once and remembers the choice on this device. */
@@ -32,7 +39,7 @@ export function setThemePreference(preference: ThemePreference) {
   current = preference;
   applyToNativeViews(preference);
   try {
-    if (preference === 'system') localStorage.removeItem(STORAGE_KEY);
+    if (preference === ThemePreference.System) localStorage.removeItem(STORAGE_KEY);
     else localStorage.setItem(STORAGE_KEY, preference);
   } catch {
     // Without storage the choice still applies until the app restarts.

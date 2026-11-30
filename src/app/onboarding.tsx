@@ -12,8 +12,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { CommunityRules } from '@/components/community-rules';
 import { CityPicker, OTHER_CITY, type CityChoice } from '@/components/city-picker';
+import { CommunityRules } from '@/components/community-rules';
 import { Dialog } from '@/components/dialog';
 import { FieldError, HintButton, PickedValues } from '@/components/form-controls';
 import { HobbyPicker } from '@/components/hobby-picker';
@@ -31,8 +31,25 @@ import { isNetworkFailure } from '@/lib/auth-errors';
 import { toInterestRows, type HobbyChoices } from '@/lib/hobbies';
 import { supabase } from '@/lib/supabase';
 
-const STEPS = ['rules', 'profile', 'hobbies', 'city'] as const;
-type Step = (typeof STEPS)[number];
+/** The steps of onboarding; their values name them in the locale files (`onboarding.steps.<step>`). */
+const Step = {
+  Rules: 'rules',
+  Profile: 'profile',
+  Hobbies: 'hobbies',
+  City: 'city',
+} as const;
+type Step = (typeof Step)[keyof typeof Step];
+
+/** The steps in the order they come. */
+const STEPS = Object.values(Step);
+
+/** The three fields of the date of birth. */
+const DatePart = {
+  Day: 'day',
+  Month: 'month',
+  Year: 'year',
+} as const;
+type DatePart = (typeof DatePart)[keyof typeof DatePart];
 
 const ADULT_AGE = 18;
 const MAX_AGE = 120;
@@ -56,7 +73,7 @@ export default function OnboardingScreen() {
   const { t } = useTranslation();
   const { markProfileComplete, signOut } = useAuth();
 
-  const [step, setStep] = useState<Step>('rules');
+  const [step, setStep] = useState<Step>(Step.Rules);
   const [name, setName] = useState('');
   const [day, setDay] = useState('');
   const [month, setMonth] = useState('');
@@ -78,7 +95,7 @@ export default function OnboardingScreen() {
 
   // The Android back button goes to the previous step instead of leaving the app.
   useEffect(() => {
-    if (step === 'rules') return;
+    if (step === Step.Rules) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       setStep(STEPS[STEPS.indexOf(step) - 1]);
       setError(null);
@@ -112,7 +129,7 @@ export default function OnboardingScreen() {
       setError('onboarding.profile.errors.languages');
       return;
     }
-    goTo('hobbies');
+    goTo(Step.Hobbies);
   }
 
   async function finish() {
@@ -127,7 +144,7 @@ export default function OnboardingScreen() {
     }
     const birthDate = toIsoDate(day, month, year);
     if (birthDate === null) {
-      goTo('profile');
+      goTo(Step.Profile);
       return;
     }
 
@@ -150,7 +167,7 @@ export default function OnboardingScreen() {
     }
     setSaving(false);
     if (saveError.message.includes('must_be_adult')) {
-      setStep('profile');
+      setStep(Step.Profile);
       setError('onboarding.profile.errors.underage');
     } else {
       setError(isNetworkFailure(saveError) ? 'common.errors.network' : 'common.errors.generic');
@@ -166,21 +183,28 @@ export default function OnboardingScreen() {
   // Errors that belong to no single field are shown above the main button.
   const formError = nameError || dateError || languagesError || otherCityError ? null : errorText;
 
-  const footer =
-    step === 'rules' ? (
-      <Button variant="accent" title={t('onboarding.rules.accept')} onPress={() => goTo('profile')} />
-    ) : step === 'profile' ? (
-      <Button variant="accent" title={t('common.continue')} onPress={continueFromProfile} />
-    ) : step === 'hobbies' ? (
-      // With nothing chosen, the same button skips the step.
-      <Button
-        variant="accent"
-        title={Object.keys(hobbies).length > 0 ? t('common.continue') : t('onboarding.hobbies.skip')}
-        onPress={() => goTo('city')}
-      />
-    ) : (
-      <Button variant="accent" title={t('onboarding.city.finish')} loading={saving} onPress={() => void finish()} />
-    );
+  /** Each step's main button, pinned at the bottom. */
+  function mainButton() {
+    switch (step) {
+      case Step.Rules:
+        return <Button variant="accent" title={t('onboarding.rules.accept')} onPress={() => goTo(Step.Profile)} />;
+      case Step.Profile:
+        return <Button variant="accent" title={t('common.continue')} onPress={continueFromProfile} />;
+      case Step.Hobbies:
+        // With nothing chosen, the same button skips the step.
+        return (
+          <Button
+            variant="accent"
+            title={Object.keys(hobbies).length > 0 ? t('common.continue') : t('onboarding.hobbies.skip')}
+            onPress={() => goTo(Step.City)}
+          />
+        );
+      case Step.City:
+        return (
+          <Button variant="accent" title={t('onboarding.city.finish')} loading={saving} onPress={() => void finish()} />
+        );
+    }
+  }
 
   return (
     <OnboardingLayout
@@ -192,10 +216,10 @@ export default function OnboardingScreen() {
       footer={
         <>
           <FieldError error={formError} />
-          {footer}
+          {mainButton()}
         </>
       }>
-      {step === 'rules' ? (
+      {step === Step.Rules ? (
         <>
           <ThemedText style={styles.title}>{t('onboarding.rules.title')}</ThemedText>
           <ThemedText themeColor="textSecondary">{t('onboarding.rules.intro')}</ThemedText>
@@ -203,7 +227,7 @@ export default function OnboardingScreen() {
         </>
       ) : null}
 
-      {step === 'profile' ? (
+      {step === Step.Profile ? (
         <>
           <ThemedText style={styles.title}>{t('onboarding.profile.title')}</ThemedText>
           <TextField
@@ -232,8 +256,8 @@ export default function OnboardingScreen() {
               year={year}
               onChange={(part, value) => {
                 setError(null);
-                if (part === 'day') setDay(value);
-                else if (part === 'month') setMonth(value);
+                if (part === DatePart.Day) setDay(value);
+                else if (part === DatePart.Month) setMonth(value);
                 else setYear(value);
               }}
               onSubmit={continueFromProfile}
@@ -266,7 +290,7 @@ export default function OnboardingScreen() {
         </>
       ) : null}
 
-      {step === 'hobbies' ? (
+      {step === Step.Hobbies ? (
         <>
           <ThemedText style={styles.title}>{t('onboarding.hobbies.title')}</ThemedText>
           <ThemedText themeColor="textSecondary">{t('onboarding.hobbies.body')}</ThemedText>
@@ -280,7 +304,7 @@ export default function OnboardingScreen() {
         </>
       ) : null}
 
-      {step === 'city' ? (
+      {step === Step.City ? (
         <>
           <ThemedText style={styles.title}>{t('onboarding.city.title')}</ThemedText>
           <ThemedText themeColor="textSecondary">{t('onboarding.city.body')}</ThemedText>
@@ -386,8 +410,6 @@ function OnboardingLayout({
   );
 }
 
-type DatePart = 'day' | 'month' | 'year';
-
 /** Day, month and year as three number fields, which work the same on phones and on the web. */
 function BirthDateFields({
   day,
@@ -414,7 +436,7 @@ function BirthDateFields({
         maxLength={2}
         style={styles.shortBox}
         onChangeText={(value) => {
-          onChange('day', value);
+          onChange(DatePart.Day, value);
           if (value.length === 2) monthRef.current?.focus();
         }}
         returnKeyType="next"
@@ -427,7 +449,7 @@ function BirthDateFields({
         maxLength={2}
         style={styles.shortBox}
         onChangeText={(value) => {
-          onChange('month', value);
+          onChange(DatePart.Month, value);
           if (value.length === 2) yearRef.current?.focus();
         }}
         returnKeyType="next"
@@ -439,7 +461,7 @@ function BirthDateFields({
         placeholder={t('onboarding.profile.year')}
         maxLength={4}
         style={styles.longBox}
-        onChangeText={(value) => onChange('year', value)}
+        onChangeText={(value) => onChange(DatePart.Year, value)}
         returnKeyType="done"
         onSubmitEditing={onSubmit}
       />

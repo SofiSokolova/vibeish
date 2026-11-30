@@ -1,6 +1,6 @@
 import { useColorScheme as useDeviceColorScheme } from 'react-native';
 
-import { useThemePreference } from '@/lib/theme-preference';
+import { ThemePreference, useThemePreference } from '@/lib/theme-preference';
 
 /**
  * The color scheme the app shows: the theme chosen in settings, or the device's own. Read it
@@ -9,5 +9,5 @@ import { useThemePreference } from '@/lib/theme-preference';
 export function useColorScheme() {
   const device = useDeviceColorScheme();
   const preference = useThemePreference();
-  return preference === 'system' ? device : preference;
+  return preference === ThemePreference.System ? device : preference;
 }

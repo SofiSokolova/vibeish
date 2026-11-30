@@ -39,6 +39,11 @@ export function CodeInput({
   const groupSize = length > 6 && length % 2 === 0 ? length / 2 : length;
   const activeIndex = Math.min(value.length, length - 1);
 
+  function cellBorder(index: number) {
+    if (error) return theme.danger;
+    return focused && index === activeIndex ? theme.picked : theme.backgroundElement;
+  }
+
   return (
     <View style={styles.field}>
       <ThemedText type="smallBold">{label}</ThemedText>
@@ -54,11 +59,7 @@ export function CodeInput({
                   styles.cell,
                   {
                     backgroundColor: theme.backgroundElement,
-                    borderColor: error
-                      ? theme.danger
-                      : focused && index === activeIndex
-                        ? theme.picked
-                        : theme.backgroundElement,
+                    borderColor: cellBorder(index),
                   },
                 ]}>
                 <ThemedText style={styles.digit}>{value[index] ?? ''}</ThemedText>

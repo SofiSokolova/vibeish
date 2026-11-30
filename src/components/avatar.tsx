@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -23,6 +24,32 @@ export function Avatar({ path, name, size, previewUri, tint }: AvatarProps) {
   const signedUrl = usePhotoUrl(previewUri ? null : path);
   const letter = Array.from(name.trim())[0]?.toUpperCase() ?? '';
 
+  let face: ReactNode;
+  if (previewUri) {
+    face = <Image source={{ uri: previewUri }} style={StyleSheet.absoluteFill} contentFit="cover" />;
+  } else if (signedUrl && path) {
+    // The link changes every time, the path does not, so the path is the cache key.
+    face = (
+      <Image
+        source={{ uri: signedUrl, cacheKey: path }}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        transition={150}
+      />
+    );
+  } else {
+    face = (
+      <ThemedText
+        themeColor="textSecondary"
+        style={[
+          { fontSize: size * 0.4, lineHeight: size * 0.5, fontWeight: 600 },
+          tint && { color: tint.text, fontWeight: 800 },
+        ]}>
+        {letter}
+      </ThemedText>
+    );
+  }
+
   return (
     <View
       aria-hidden
@@ -33,26 +60,7 @@ export function Avatar({ path, name, size, previewUri, tint }: AvatarProps) {
           ? { backgroundImage: tint.background, boxShadow: tint.shadow }
           : { backgroundColor: theme.backgroundElement },
       ]}>
-      {previewUri ? (
-        <Image source={{ uri: previewUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
-      ) : signedUrl && path ? (
-        // The link changes every time, the path does not, so the path is the cache key.
-        <Image
-          source={{ uri: signedUrl, cacheKey: path }}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          transition={150}
-        />
-      ) : (
-        <ThemedText
-          themeColor="textSecondary"
-          style={[
-            { fontSize: size * 0.4, lineHeight: size * 0.5, fontWeight: 600 },
-            tint && { color: tint.text, fontWeight: 800 },
-          ]}>
-          {letter}
-        </ThemedText>
-      )}
+      {face}
     </View>
   );
 }

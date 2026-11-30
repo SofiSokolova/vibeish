@@ -149,48 +149,78 @@ function PlaceDialog({ city: startCity, onClose }: { city: CitySlug; onClose: (p
         autoCorrect={false}
         style={[styles.search, { color: theme.text, backgroundColor: theme.background, borderColor: theme.border }]}
       />
-      {!typedEnough ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          {t('create.searchHint')}
-        </ThemedText>
-      ) : searching ? (
-        <ActivityIndicator color={theme.picked} style={styles.searching} />
-      ) : current?.failed ? (
-        <ThemedText type="small" themeColor="danger" accessibilityLiveRegion="polite">
-          {t('create.searchFailed')}
-        </ThemedText>
-      ) : places.length === 0 ? (
-        <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
-          {t('create.noPlaces')}
-        </ThemedText>
-      ) : (
-        <>
-          <View role="list" style={styles.places}>
-            {places.map((place) => (
-              <Pressable
-                key={`${place.name}|${place.address}`}
-                role="button"
-                onPress={() => onClose(place)}
-                style={({ pressed }) => [styles.place, { borderColor: theme.border }, pressed && styles.pressed]}>
-                <Icon name={ICONS.place} color={theme.picked} size={20} />
-                <View style={styles.placeText}>
-                  <ThemedText style={styles.placeName}>{place.name}</ThemedText>
-                  {place.address ? (
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {place.address}
-                    </ThemedText>
-                  ) : null}
-                </View>
-              </Pressable>
-            ))}
-          </View>
-          {/* OpenStreetMap's data comes with this credit (ODbL). */}
-          <ThemedText type="small" themeColor="textSecondary">
-            {t('create.osmCredit')}
-          </ThemedText>
-        </>
-      )}
+      <SearchResults
+        typedEnough={typedEnough}
+        searching={searching}
+        failed={current?.failed ?? false}
+        places={places}
+        onPick={onClose}
+      />
     </Dialog>
+  );
+}
+
+type SearchResultsProps = {
+  typedEnough: boolean;
+  searching: boolean;
+  failed: boolean;
+  places: ListingPlace[];
+  onPick: (place: ListingPlace) => void;
+};
+
+/** What shows under the search field: a hint, the search running, an error, nothing found, or the places. */
+function SearchResults({ typedEnough, searching, failed, places, onPick }: SearchResultsProps) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+
+  if (!typedEnough) {
+    return (
+      <ThemedText type="small" themeColor="textSecondary">
+        {t('create.searchHint')}
+      </ThemedText>
+    );
+  }
+  if (searching) return <ActivityIndicator color={theme.picked} style={styles.searching} />;
+  if (failed) {
+    return (
+      <ThemedText type="small" themeColor="danger" accessibilityLiveRegion="polite">
+        {t('create.searchFailed')}
+      </ThemedText>
+    );
+  }
+  if (places.length === 0) {
+    return (
+      <ThemedText type="small" themeColor="textSecondary" accessibilityLiveRegion="polite">
+        {t('create.noPlaces')}
+      </ThemedText>
+    );
+  }
+  return (
+    <>
+      <View role="list" style={styles.places}>
+        {places.map((place) => (
+          <Pressable
+            key={`${place.name}|${place.address}`}
+            role="button"
+            onPress={() => onPick(place)}
+            style={({ pressed }) => [styles.place, { borderColor: theme.border }, pressed && styles.pressed]}>
+            <Icon name={ICONS.place} color={theme.picked} size={20} />
+            <View style={styles.placeText}>
+              <ThemedText style={styles.placeName}>{place.name}</ThemedText>
+              {place.address ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {place.address}
+                </ThemedText>
+              ) : null}
+            </View>
+          </Pressable>
+        ))}
+      </View>
+      {/* OpenStreetMap's data comes with this credit (ODbL). */}
+      <ThemedText type="small" themeColor="textSecondary">
+        {t('create.osmCredit')}
+      </ThemedText>
+    </>
   );
 }
 

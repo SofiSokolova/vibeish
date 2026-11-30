@@ -40,13 +40,10 @@ export function LanguagesField({ value, own, remembered, onChange, error }: Lang
   }
 
   function toggle(code: string) {
-    setPicked((current) =>
-      current.includes(code)
-        ? current.filter((language) => language !== code)
-        : current.length < MAX_SPOKEN_LANGUAGES
-          ? [...current, code]
-          : current
-    );
+    setPicked((current) => {
+      if (current.includes(code)) return current.filter((language) => language !== code);
+      return current.length < MAX_SPOKEN_LANGUAGES ? [...current, code] : current;
+    });
   }
 
   function closeList() {

@@ -22,6 +22,7 @@ import { isNetworkFailure } from '@/lib/auth-errors';
 import {
   answerRequest,
   loadMeetupRequests,
+  MISSING_MEETUP,
   type Applicant,
   type MeetupRequests,
   type MeetupsError,
@@ -32,7 +33,12 @@ import { useMyProfile } from '@/lib/my-profile';
 /** How many faces the group's line shows. */
 const MAX_FACES = 4;
 
-type Answer = 'invited' | 'declined';
+/** The answer given to a request on this screen. */
+const Answer = {
+  Invited: 'invited',
+  Declined: 'declined',
+} as const;
+type Answer = (typeof Answer)[keyof typeof Answer];
 
 type AnswerErrorKey =
   | 'requests.errors.full'
@@ -46,7 +52,7 @@ type Loaded = {
   userId: string;
   id: string;
   attempt: number;
-  meetup: MeetupRequests | 'missing';
+  meetup: MeetupRequests | typeof MISSING_MEETUP;
 };
 
 /**
@@ -100,11 +106,11 @@ export default function MeetupRequestsScreen() {
       setErrors((previous) => ({ ...previous, [requestId]: answerErrorKey(error) }));
       return;
     }
-    setAnswers((previous) => ({ ...previous, [requestId]: invite ? 'invited' : 'declined' }));
+    setAnswers((previous) => ({ ...previous, [requestId]: invite ? Answer.Invited : Answer.Declined }));
     if (invite) {
       const person: Person = { userId: applicant.userId, name: applicant.name, avatarPath: applicant.avatarPath };
       setLoaded((previous) =>
-        previous && previous.meetup !== 'missing'
+        previous && previous.meetup !== MISSING_MEETUP
           ? {
               ...previous,
               meetup: {
@@ -119,7 +125,7 @@ export default function MeetupRequestsScreen() {
   }
 
   let content: ReactNode;
-  if (data === 'missing') {
+  if (data === MISSING_MEETUP) {
     content = <Message text={t('requests.missing')} />;
   } else if (!data) {
     content = failed ? (
@@ -165,7 +171,7 @@ export default function MeetupRequestsScreen() {
   }
 
   return (
-    <Screen back title={t('requests.title')} subtitle={data && data !== 'missing' ? data.title : undefined}>
+    <Screen back title={t('requests.title')} subtitle={data && data !== MISSING_MEETUP ? data.title : undefined}>
       {content}
     </Screen>
   );
@@ -268,8 +274,8 @@ function ApplicantCard({ applicant, category, answer, full, busy, error, onAnswe
         styles.card,
         {
           backgroundColor: fx.meetups.card,
-          borderColor: answer === 'invited' ? green.text : fx.meetups.border,
-          opacity: answer === 'declined' ? fx.meetups.faded : 1,
+          borderColor: answer === Answer.Invited ? green.text : fx.meetups.border,
+          opacity: answer === Answer.Declined ? fx.meetups.faded : 1,
         },
       ]}>
       <View style={styles.person}>
@@ -300,16 +306,18 @@ function ApplicantCard({ applicant, category, answer, full, busy, error, onAnswe
         </ThemedText>
       ) : null}
 
-      {answer === 'invited' ? (
+      {answer === Answer.Invited ? (
         <View style={styles.answered}>
           <Icon name={ICONS.check} color={green.text} size={16} />
           <ThemedText style={[styles.answeredText, { color: green.text }]}>{t('requests.invited')}</ThemedText>
         </View>
-      ) : answer === 'declined' ? (
+      ) : null}
+      {answer === Answer.Declined ? (
         <ThemedText style={[styles.answeredText, { color: fx.meetups.status.muted.text }]}>
           {t('requests.declined')}
         </ThemedText>
-      ) : (
+      ) : null}
+      {answer === undefined ? (
         <>
           <View style={styles.buttons}>
             <AnswerButton
@@ -334,7 +342,7 @@ function ApplicantCard({ applicant, category, answer, full, busy, error, onAnswe
           </View>
           <FieldError error={error ? t(error) : null} />
         </>
-      )}
+      ) : null}
     </View>
   );
 }

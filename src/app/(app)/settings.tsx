@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { Children, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -20,9 +20,15 @@ import { isAppLanguage, LANGUAGE_NAMES } from '@/i18n';
 import { useAuth } from '@/lib/auth';
 import { isNetworkFailure } from '@/lib/auth-errors';
 import { profileFields, useMyProfile, type MyProfile } from '@/lib/my-profile';
-import { setThemePreference, THEME_PREFERENCES, useThemePreference } from '@/lib/theme-preference';
+import { setThemePreference, THEME_PREFERENCES, ThemePreference, useThemePreference } from '@/lib/theme-preference';
 
-type OpenDialog = 'language' | 'city' | 'rules';
+/** The dialogs that settings open over the screen. */
+const OpenDialog = {
+  Language: 'language',
+  City: 'city',
+  Rules: 'rules',
+} as const;
+type OpenDialog = (typeof OpenDialog)[keyof typeof OpenDialog];
 
 /**
  * Settings, as in the design: the account's email, the app's language and the city, the
@@ -37,7 +43,8 @@ export default function SettingsScreen() {
   const [signOutFailed, setSignOutFailed] = useState(false);
   const email = session?.user.email;
   const language = isAppLanguage(i18n.resolvedLanguage) ? i18n.resolvedLanguage : 'en';
-  const city = profile ? (profile.homeCity ? t(`city.${profile.homeCity}`) : profile.requestedCity) : null;
+  let city: string | null = null;
+  if (profile) city = profile.homeCity ? t(`city.${profile.homeCity}`) : profile.requestedCity;
   const version = Constants.expoConfig?.version;
   const close = () => setOpen(null);
 
@@ -74,8 +81,8 @@ export default function SettingsScreen() {
         }>
         <SettingsGroup title={t('settings.general')}>
           {email ? <SettingsRow label={t('settings.email')} value={email} /> : null}
-          <SettingsRow label={t('settings.language')} value={LANGUAGE_NAMES[language]} onPress={() => setOpen('language')} />
-          {profile ? <SettingsRow label={t('settings.city')} value={city ?? ''} onPress={() => setOpen('city')} /> : null}
+          <SettingsRow label={t('settings.language')} value={LANGUAGE_NAMES[language]} onPress={() => setOpen(OpenDialog.Language)} />
+          {profile ? <SettingsRow label={t('settings.city')} value={city ?? ''} onPress={() => setOpen(OpenDialog.City)} /> : null}
         </SettingsGroup>
 
         <SettingsGroup title={t('settings.appearance')}>
@@ -83,14 +90,14 @@ export default function SettingsScreen() {
         </SettingsGroup>
 
         <SettingsGroup title={t('settings.safety')}>
-          <SettingsRow label={t('settings.rules')} onPress={() => setOpen('rules')} />
+          <SettingsRow label={t('settings.rules')} onPress={() => setOpen(OpenDialog.Rules)} />
         </SettingsGroup>
       </Screen>
 
-      <LanguageDialog visible={open === 'language'} onClose={close} />
+      <LanguageDialog visible={open === OpenDialog.Language} onClose={close} />
       {/* Mounted only while open, so it starts from the saved city every time. */}
-      {open === 'city' && profile ? <CityDialog profile={profile} onClose={close} /> : null}
-      <Dialog visible={open === 'rules'} title={t('settings.rules')} closeLabel={t('common.done')} onClose={close}>
+      {open === OpenDialog.City && profile ? <CityDialog profile={profile} onClose={close} /> : null}
+      <Dialog visible={open === OpenDialog.Rules} title={t('settings.rules')} closeLabel={t('common.done')} onClose={close}>
         <CommunityRules />
       </Dialog>
     </>
@@ -107,7 +114,10 @@ function SettingsGroup({ title, children }: { title: string; children: ReactNode
       <SectionHeader title={title} />
       <View style={[styles.card, { borderColor: theme.border, backgroundColor: theme.backgroundElement }]}>
         {rows.map((row, index) => (
-          <View key={index} style={index > 0 ? [styles.divided, { borderTopColor: theme.border }] : null}>
+          <View
+            // Children.toArray() gives every row a key of its own.
+            key={isValidElement(row) ? row.key : null}
+            style={index > 0 ? [styles.divided, { borderTopColor: theme.border }] : null}>
             {row}
           </View>
         ))}
@@ -168,8 +178,8 @@ function ThemeChoice() {
                 chosen && { backgroundImage: fx.create.background },
                 pressed && styles.pressed,
               ]}>
-              {option === 'system' ? null : (
-                <Icon name={option === 'light' ? ICONS.themeLight : ICONS.themeDark} color={color} size={16} />
+              {option === ThemePreference.System ? null : (
+                <Icon name={option === ThemePreference.Light ? ICONS.themeLight : ICONS.themeDark} color={color} size={16} />
               )}
               <ThemedText numberOfLines={1} style={[styles.segmentText, { color }]}>
                 {t(`settings.themes.${option}`)}

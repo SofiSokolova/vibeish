@@ -28,6 +28,20 @@ const COLUMN_WIDTH = 440;
 
 type ErrorKey = AuthErrorKey | 'auth.errors.shortCode';
 
+/** The two steps of signing in: the email address, then the code sent to it. */
+const SignInStep = {
+  Email: 'email',
+  Code: 'code',
+} as const;
+type SignInStep = (typeof SignInStep)[keyof typeof SignInStep];
+
+/** What signing in is waiting for, which shows on the button that started it. */
+const SignInWork = {
+  Sending: 'sending',
+  Verifying: 'verifying',
+} as const;
+type SignInWork = (typeof SignInWork)[keyof typeof SignInWork];
+
 /**
  * Passwordless sign-in, in the neon design: the language in the corner, the wordmark and what
  * Vibeish is for, then an email address and the code Supabase sends to it. New and returning
@@ -37,15 +51,15 @@ export default function SignInScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [step, setStep] = useState<SignInStep>(SignInStep.Email);
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState<ErrorKey | null>(null);
-  const [busy, setBusy] = useState<'sending' | 'verifying' | null>(null);
+  const [busy, setBusy] = useState<SignInWork | null>(null);
   const secondsLeft = useCountdown();
 
   async function sendCode(address: string) {
-    setBusy('sending');
+    setBusy(SignInWork.Sending);
     setError(null);
     const { error: sendError } = await supabase.auth.signInWithOtp({
       email: address,
@@ -69,7 +83,7 @@ export default function SignInScreen() {
     if (await sendCode(address)) {
       setEmail(address);
       setCode('');
-      setStep('code');
+      setStep(SignInStep.Code);
     }
   }
 
@@ -80,7 +94,7 @@ export default function SignInScreen() {
       setError('auth.errors.shortCode');
       return;
     }
-    setBusy('verifying');
+    setBusy(SignInWork.Verifying);
     setError(null);
     const { error: verifyError } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
     if (verifyError) {
@@ -91,7 +105,7 @@ export default function SignInScreen() {
   }
 
   function backToEmail() {
-    setStep('email');
+    setStep(SignInStep.Email);
     setCode('');
     setError(null);
   }
@@ -122,7 +136,7 @@ export default function SignInScreen() {
             <ThemedText style={[styles.intro, { color: theme.textSecondary }]}>{t('auth.intro')}</ThemedText>
           </View>
 
-          {step === 'email' ? (
+          {step === SignInStep.Email ? (
             <View style={styles.form}>
               <TextField
                 label={t('auth.email')}
@@ -151,7 +165,7 @@ export default function SignInScreen() {
               <Button
                 variant="accent"
                 title={t('auth.getCode')}
-                loading={busy === 'sending'}
+                loading={busy === SignInWork.Sending}
                 onPress={() => void submitEmail()}
               />
             </View>
@@ -174,7 +188,7 @@ export default function SignInScreen() {
               <Button
                 variant="accent"
                 title={t('auth.signIn')}
-                loading={busy === 'verifying'}
+                loading={busy === SignInWork.Verifying}
                 onPress={() => void submitCode()}
               />
               <View style={styles.links}>

@@ -11,7 +11,7 @@ import { ICONS } from '@/constants/icons';
 import { skillLevelInfo } from '@/constants/skill-levels';
 import { Spacing } from '@/constants/theme';
 import { useEffects, useTheme } from '@/hooks/use-theme';
-import { formatDay, formatEuros, formatWhen, type FeedItem } from '@/lib/feed';
+import { CostType, formatDay, formatEuros, formatWhen, type FeedItem } from '@/lib/feed';
 
 export const CARD_RADIUS = 26;
 const PICTURE_SIZE = 56;
@@ -37,12 +37,12 @@ export function FeedCard({ item, now }: { item: FeedItem; now: Date }) {
     ? t('feed.dayTimeTbd', { day: formatDay(item.startsAt, locale) })
     : formatWhen(item.startsAt, now, locale);
 
-  const price =
-    item.costType === 'free' || item.costEur === null
-      ? t('feed.free')
-      : item.costType === 'split'
-        ? t('feed.priceAbout', { price: formatEuros(item.costEur, locale) })
-        : formatEuros(item.costEur, locale);
+  let price = t('feed.free');
+  if (item.costType !== CostType.Free && item.costEur !== null) {
+    const amount = formatEuros(item.costEur, locale);
+    // Chipping in is about what each person pays; a price is exact.
+    price = item.costType === CostType.Split ? t('feed.priceAbout', { price: amount }) : amount;
+  }
 
   return (
     <View

@@ -2,7 +2,7 @@ import type { PostgrestError } from '@supabase/supabase-js';
 import { createContext, use, useEffect, useState, type PropsWithChildren } from 'react';
 
 import { CITIES, type CitySlug } from '@/constants/cities';
-import { useAuth } from '@/lib/auth';
+import { ProfileStatus, useAuth } from '@/lib/auth';
 import { removePhoto, uploadPhoto } from '@/lib/avatar';
 import { fromInterestRows, toInterestRows, type HobbyChoices } from '@/lib/hobbies';
 import { supabase } from '@/lib/supabase';
@@ -39,11 +39,18 @@ export function profileFields(profile: MyProfile): ProfileFields {
 /** Something that went wrong while saving, with a code for database errors. */
 export type SaveError = { message: string; code?: string };
 
+/** Where loading the profile stands; `Error` when the last load failed. */
+export const ProfileLoadStatus = {
+  Loading: 'loading',
+  Ready: 'ready',
+  Error: 'error',
+} as const;
+export type ProfileLoadStatus = (typeof ProfileLoadStatus)[keyof typeof ProfileLoadStatus];
+
 type MyProfileContextValue = {
   /** The last loaded or saved profile; null until the first load succeeds. */
   profile: MyProfile | null;
-  /** `error` when the last load failed. */
-  status: 'loading' | 'ready' | 'error';
+  status: ProfileLoadStatus;
   reload: () => void;
   /** Saves the profile form in one step. Resolves to the error, or null when it worked. */
   save: (fields: ProfileFields) => Promise<PostgrestError | null>;
@@ -78,7 +85,7 @@ type Loaded = {
  */
 export function MyProfileProvider({ children }: PropsWithChildren) {
   const { session, profileStatus } = useAuth();
-  const userId = profileStatus === 'complete' ? (session?.user.id ?? null) : null;
+  const userId = profileStatus === ProfileStatus.Complete ? (session?.user.id ?? null) : null;
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
@@ -111,9 +118,12 @@ export function MyProfileProvider({ children }: PropsWithChildren) {
     );
   }
 
+  let status: ProfileLoadStatus = ProfileLoadStatus.Loading;
+  if (latest?.attempt === attempt) status = latest.failed ? ProfileLoadStatus.Error : ProfileLoadStatus.Ready;
+
   const value: MyProfileContextValue = {
     profile: latest?.profile ?? null,
-    status: latest?.attempt === attempt ? (latest.failed ? 'error' : 'ready') : 'loading',
+    status,
     reload: () => setAttempt((count) => count + 1),
     save: async (fields) => {
       const { error } = await supabase.rpc('update_profile', {

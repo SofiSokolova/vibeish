@@ -1,6 +1,6 @@
 import { useRef, useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, useWindowDimensions, View, type ViewInstance } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View, type ViewInstance, type ViewStyle } from 'react-native';
 
 import { AnchoredPopover, type AnchorRect } from '@/components/anchored-popover';
 import { Button } from '@/components/button';
@@ -171,15 +171,11 @@ function HobbyChip({ ref, label, picked, level, opensLevels, showCheck, pressabl
   const textColor = levelColor ?? (picked ? theme.text : theme.textSecondary);
   const levelName = info ? t(`skillLevel.${info.slug}.title`) : t('hobbies.noLevel');
   const name = picked && (opensLevels || info) ? t('hobbies.withLevel', { hobby: label, level: levelName }) : label;
-  const chipStyle = [
-    styles.chip,
-    // A hobby with a level is outlined in the level's color; one without is lit up like other chosen chips.
-    levelColor
-      ? { borderColor: levelColor }
-      : picked
-        ? { borderColor: theme.text, backgroundColor: `${theme.text}1A` }
-        : { borderColor: theme.border },
-  ];
+  // A hobby with a level is outlined in the level's color; one without is lit up like other chosen chips.
+  let chipLook: ViewStyle = { borderColor: theme.border };
+  if (levelColor) chipLook = { borderColor: levelColor };
+  else if (picked) chipLook = { borderColor: theme.text, backgroundColor: `${theme.text}1A` };
+  const chipStyle = [styles.chip, chipLook];
   const content = (
     <>
       {showCheck && picked && !info ? <ThemedText style={[styles.chipText, { color: textColor }]}>✓</ThemedText> : null}

@@ -3,7 +3,7 @@ import type { CitySlug } from '@/constants/cities';
 import { MAX_SPOKEN_LANGUAGES, SPOKEN_LANGUAGES } from '@/constants/languages';
 import type { SkillLevel } from '@/constants/skill-levels';
 import type { Database } from '@/lib/database.types';
-import type { CostType } from '@/lib/feed';
+import { CostType } from '@/lib/feed';
 
 export const TITLE_MIN_LENGTH = 3;
 export const TITLE_MAX_LENGTH = 80;
@@ -65,7 +65,7 @@ export function newDraft(defaults: ListingDefaults): ListingDraft {
     place: null,
     alreadyGoing: 1,
     groupMax: category ? suggestedGroupMax(category) : 4,
-    costType: 'free',
+    costType: CostType.Free,
     costText: '',
     languages: defaults.languages ? [...defaults.languages] : null,
   };
@@ -111,19 +111,31 @@ export function parseEuros(text: string): number | null {
   return amount > 0 ? amount : null;
 }
 
-/** What still keeps the form from being published, one entry per field. */
-export type DraftProblem = 'hobby' | 'title' | 'when' | 'past' | 'place' | 'amount' | 'languages';
+/**
+ * What still keeps the form from being published, one entry per field. The values name the
+ * errors in the locale files (`create.errors.<problem>`).
+ */
+export const DraftProblem = {
+  Hobby: 'hobby',
+  Title: 'title',
+  When: 'when',
+  Past: 'past',
+  Place: 'place',
+  Amount: 'amount',
+  Languages: 'languages',
+} as const;
+export type DraftProblem = (typeof DraftProblem)[keyof typeof DraftProblem];
 
 export function draftProblems(draft: ListingForm, now: Date): Set<DraftProblem> {
   const problems = new Set<DraftProblem>();
-  if (!draft.category) problems.add('hobby');
-  if (draft.title.trim().length < TITLE_MIN_LENGTH) problems.add('title');
+  if (!draft.category) problems.add(DraftProblem.Hobby);
+  if (draft.title.trim().length < TITLE_MIN_LENGTH) problems.add(DraftProblem.Title);
   const startsAt = draftStartsAt(draft);
-  if (!startsAt) problems.add('when');
-  else if (startsAt <= now) problems.add('past');
-  if (!draft.place) problems.add('place');
-  if (draft.costType !== 'free' && parseEuros(draft.costText) === null) problems.add('amount');
-  if (draft.languages.length === 0) problems.add('languages');
+  if (!startsAt) problems.add(DraftProblem.When);
+  else if (startsAt <= now) problems.add(DraftProblem.Past);
+  if (!draft.place) problems.add(DraftProblem.Place);
+  if (draft.costType !== CostType.Free && parseEuros(draft.costText) === null) problems.add(DraftProblem.Amount);
+  if (draft.languages.length === 0) problems.add(DraftProblem.Languages);
   return problems;
 }
 
@@ -147,7 +159,7 @@ export function createListingArgs(draft: ListingForm): CreateListingArgs {
     p_already_going: draft.alreadyGoing,
     p_group_max: draft.groupMax,
     p_cost_type: draft.costType,
-    p_cost_eur: draft.costType === 'free' ? null : parseEuros(draft.costText),
+    p_cost_eur: draft.costType === CostType.Free ? null : parseEuros(draft.costText),
     p_languages: draft.languages,
   };
   // The generated types make every argument non-null, but the function takes null for any

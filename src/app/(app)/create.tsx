@@ -9,13 +9,13 @@ import { LanguagesField } from '@/components/listing-form/languages-field';
 import { LevelField } from '@/components/listing-form/level-field';
 import { PeopleField } from '@/components/listing-form/people-field';
 import { PlaceField } from '@/components/listing-form/place-field';
-import { PreviewDialog, type PublishState } from '@/components/listing-form/preview-dialog';
+import { PreviewDialog, PublishState } from '@/components/listing-form/preview-dialog';
 import { WhenField } from '@/components/listing-form/when-field';
 import { Screen } from '@/components/screen';
 import { TextField } from '@/components/text-field';
 import { hasSkillLevels, type CategorySlug } from '@/constants/categories';
 import { isNetworkFailure } from '@/lib/auth-errors';
-import type { FeedItem } from '@/lib/feed';
+import { CostType, type FeedItem } from '@/lib/feed';
 import {
   createListingArgs,
   DESCRIPTION_MAX_LENGTH,
@@ -28,7 +28,7 @@ import {
   settleDraft,
   suggestedGroupMax,
   TITLE_MAX_LENGTH,
-  type DraftProblem,
+  DraftProblem,
   type ListingDraft,
 } from '@/lib/listing-form';
 import { useMyProfile } from '@/lib/my-profile';
@@ -50,7 +50,7 @@ export default function CreateScreen() {
   // Problems show only after the first try to publish.
   const [checked, setChecked] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [publishState, setPublishState] = useState<PublishState>('idle');
+  const [publishState, setPublishState] = useState<PublishState>(PublishState.Idle);
   const [publishError, setPublishError] = useState<string | null>(null);
 
   // Until someone picks the languages, the profile's own stand in, even if it loads later.
@@ -91,19 +91,19 @@ export default function CreateScreen() {
   }
 
   async function confirm() {
-    setPublishState('publishing');
+    setPublishState(PublishState.Publishing);
     setPublishError(null);
     const { error } = await supabase.rpc('create_listing', createListingArgs(form));
     if (error) {
-      setPublishState('idle');
+      setPublishState(PublishState.Idle);
       setPublishError(t(isNetworkFailure(error) ? 'common.errors.network' : 'common.errors.generic'));
       return;
     }
-    setPublishState('published');
+    setPublishState(PublishState.Published);
   }
 
   function closePreview() {
-    if (publishState === 'published') {
+    if (publishState === PublishState.Published) {
       // Back to the meetups screen when the form was opened from there, otherwise it opens in its place.
       router.dismissTo('/meetups');
       return;
@@ -127,7 +127,7 @@ export default function CreateScreen() {
       groupMax: draft.groupMax,
       spotsLeft: draft.groupMax - draft.alreadyGoing,
       costType: draft.costType,
-      costEur: draft.costType === 'free' ? null : parseEuros(draft.costText),
+      costEur: draft.costType === CostType.Free ? null : parseEuros(draft.costText),
       author: {
         name: profile?.displayName ?? '',
         avatarPath: profile?.avatarPath ?? null,
@@ -142,7 +142,7 @@ export default function CreateScreen() {
         value={draft.category}
         remembered={defaults.category !== undefined}
         onChange={chooseCategory}
-        error={errorFor('hobby')}
+        error={errorFor(DraftProblem.Hobby)}
       />
       {draft.category && hasSkillLevels(draft.category) ? (
         <LevelField value={draft.skillLevel} onChange={(skillLevel) => update({ skillLevel })} />
@@ -153,7 +153,7 @@ export default function CreateScreen() {
         onChangeText={(title) => update({ title })}
         maxLength={TITLE_MAX_LENGTH}
         counter={`${draft.title.length}/${TITLE_MAX_LENGTH}`}
-        error={errorFor('title')}
+        error={errorFor(DraftProblem.Title)}
       />
       <TextField
         label={t('create.details')}
@@ -167,13 +167,13 @@ export default function CreateScreen() {
         day={draft.day}
         time={draft.time}
         onChange={({ day, time }) => update({ day, time })}
-        error={errorFor('when', 'past')}
+        error={errorFor(DraftProblem.When, DraftProblem.Past)}
       />
       <PlaceField
         value={draft.place}
         defaultCity={profile?.homeCity ?? 'tallinn'}
         onChange={(place) => update({ place })}
-        error={errorFor('place')}
+        error={errorFor(DraftProblem.Place)}
       />
       <PeopleField
         alreadyGoing={draft.alreadyGoing}
@@ -183,13 +183,13 @@ export default function CreateScreen() {
           update(people);
         }}
       />
-      <CostField costType={draft.costType} costText={draft.costText} onChange={update} error={errorFor('amount')} />
+      <CostField costType={draft.costType} costText={draft.costText} onChange={update} error={errorFor(DraftProblem.Amount)} />
       <LanguagesField
         value={form.languages}
         own={profile?.languages ?? []}
         remembered={defaults.languages !== undefined}
         onChange={chooseLanguages}
-        error={errorFor('languages')}
+        error={errorFor(DraftProblem.Languages)}
       />
       <PreviewDialog
         visible={previewOpen}

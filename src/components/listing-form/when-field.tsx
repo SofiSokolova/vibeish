@@ -38,11 +38,13 @@ export function WhenField({ day, time, onChange, error }: WhenFieldProps) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
   const startsAt = draftStartsAt({ day, time });
-  const text = startsAt
-    ? time === null
-      ? t('feed.dayTimeTbd', { day: formatDay(startsAt, i18n.language) })
-      : formatDayAndTime(startsAt, i18n.language)
-    : null;
+  let text: string | null = null;
+  if (startsAt) {
+    text =
+      time === null
+        ? t('feed.dayTimeTbd', { day: formatDay(startsAt, i18n.language) })
+        : formatDayAndTime(startsAt, i18n.language);
+  }
 
   return (
     <View style={styles.field}>
@@ -132,6 +134,11 @@ function Calendar({ month, onMonthChange, today, picked, onPick, locale }: Calen
   const { t } = useTranslation();
   const theme = useTheme();
   const todayKey = dayKey(today);
+
+  function dayColor(chosen: boolean, past: boolean) {
+    if (chosen) return theme.onAccent;
+    return past ? theme.textSecondary : theme.text;
+  }
   const firstMonth = monthStart(today);
   const lastMonth = addMonths(firstMonth, MONTHS_AHEAD - 1);
   const title = capitalize(new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(month), locale);
@@ -160,16 +167,15 @@ function Calendar({ month, onMonthChange, today, picked, onPick, locale }: Calen
         />
       </View>
       <View aria-hidden style={styles.week}>
-        {weekdays.map((name, index) => (
-          <ThemedText key={index} type="small" themeColor="textSecondary" style={styles.weekday}>
+        {weekdays.map((name) => (
+          <ThemedText key={name} type="small" themeColor="textSecondary" style={styles.weekday}>
             {name}
           </ThemedText>
         ))}
       </View>
       <View role="radiogroup" aria-label={title} style={styles.days}>
-        {monthCells(month).map((date, index) => {
-          if (!date) return <View key={`blank-${index}`} style={styles.cell} />;
-          const key = dayKey(date);
+        {monthCells(month).map(({ key, date }) => {
+          if (!date) return <View key={key} style={styles.cell} />;
           const past = key < todayKey;
           const chosen = key === picked;
           return (
@@ -191,7 +197,7 @@ function Calendar({ month, onMonthChange, today, picked, onPick, locale }: Calen
                 <ThemedText
                   style={[
                     styles.dayText,
-                    { color: chosen ? theme.onAccent : past ? theme.textSecondary : theme.text },
+                    { color: dayColor(chosen, past) },
                     past && styles.pastDay,
                   ]}>
                   {date.getDate()}
@@ -322,13 +328,14 @@ function addMonths(month: Date, count: number): Date {
 }
 
 /** The month's days with empty cells before the first one, so that weeks start on Monday. */
-function monthCells(month: Date): (Date | null)[] {
+function monthCells(month: Date): { key: string; date: Date | null }[] {
   const blanks = (month.getDay() + 6) % 7;
   const length = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  return [
-    ...Array.from({ length: blanks }, () => null),
-    ...Array.from({ length }, (_, index) => new Date(month.getFullYear(), month.getMonth(), index + 1)),
-  ];
+  // The blank cells before the 1st stand for the last days of the previous month, which also key them.
+  return Array.from({ length: blanks + length }, (_, index) => {
+    const date = new Date(month.getFullYear(), month.getMonth(), index - blanks + 1);
+    return { key: dayKey(date), date: index < blanks ? null : date };
+  });
 }
 
 function capitalize(text: string, locale: string): string {

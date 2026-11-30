@@ -37,6 +37,19 @@ An app and website for finding friends through shared activities. People swipe t
 - Only `EXPO_PUBLIC_*` values go into the app, and they are public by design. Server secrets belong in Supabase Edge Function secrets, never in the repo.
 - Product rules the code must respect: 18+ only; reporting, blocking and moderation are free for everyone.
 
+## Code style
+
+- `npx expo lint` enforces `eslint.config.js`: Expo's own config plus the parts of the Airbnb style guide that still fit a TypeScript React Native app. Formatting is not linted.
+- A set of values that the code stores and compares, such as steps, tabs, views, statuses and states, is an `as const` object with PascalCase keys and a type of the same name. Code refers to `Step.Hobbies`, never to a bare `'hobbies'`:
+  ```ts
+  const Step = { Rules: 'rules', Hobbies: 'hobbies' } as const;
+  type Step = (typeof Step)[keyof typeof Step];
+  ```
+  The values stay plain strings, so they also serve as database values and in translation keys (`t(\`onboarding.steps.${step}\`)`). TypeScript `enum` is not used; the linter forbids it. A set lives next to the code it belongs to, such as `ApplicationStatus` in `src/lib/meetups.ts`, and `Object.values()` lists it in order.
+- Strings stay as they are where they belong to something else: translation keys (checked by `t()`), a component's props for its look (`variant="accent"`), tags of discriminated unions (`kind: 'new'`), category and city slugs, and values of outside APIs such as `Platform.OS === 'web'` or error codes from Supabase.
+- No nested ternaries: use `if`/`else`, a `switch`, a lookup object or a small component with early returns. New values come from arrays through `map`, `filter` and `find`; `for...of` is for leaving early, awaiting in order or filling a `Map`; `for...in` is not used.
+- Components are function declarations, type-only imports say `type`, and imports are grouped (packages, then `@/`, then relative paths), sorted and free of cycles. Values that never change are UPPER_CASE (`MAX_FACES`), components and `as const` objects PascalCase, everything else camelCase.
+
 ## Database
 
 - Every schema change is a new migration in `supabase/migrations` (`YYYYMMDDHHMMSS_name.sql`). Once a migration has been applied to a real Supabase project, never edit it; add a new one.

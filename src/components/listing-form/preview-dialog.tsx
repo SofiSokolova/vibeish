@@ -10,7 +10,13 @@ import type { FeedItem } from '@/lib/feed';
 /** About as tall as a card in the feed on a phone. */
 const CARD_HEIGHT = 440;
 
-export type PublishState = 'idle' | 'publishing' | 'published';
+/** Where publishing stands: not started, on its way, or done. */
+export const PublishState = {
+  Idle: 'idle',
+  Publishing: 'publishing',
+  Published: 'published',
+} as const;
+export type PublishState = (typeof PublishState)[keyof typeof PublishState];
 
 type PreviewDialogProps = {
   visible: boolean;
@@ -30,7 +36,7 @@ type PreviewDialogProps = {
 export function PreviewDialog({ visible, item, state, error, onConfirm, onClose }: PreviewDialogProps) {
   const { t } = useTranslation();
 
-  if (state === 'published') {
+  if (state === PublishState.Published) {
     return (
       <Dialog visible={visible} title={t('create.sentTitle')} closeLabel={t('create.ok')} onClose={onClose}>
         <ThemedText>{t('create.sentBody')}</ThemedText>
@@ -44,7 +50,7 @@ export function PreviewDialog({ visible, item, state, error, onConfirm, onClose 
       title={t('create.preview')}
       closeLabel={t('common.back')}
       onClose={onClose}
-      action={{ label: t('create.confirm'), onPress: onConfirm, loading: state === 'publishing' }}>
+      action={{ label: t('create.confirm'), onPress: onConfirm, loading: state === PublishState.Publishing }}>
       {item ? (
         <View style={styles.card}>
           <FeedCard item={item} now={new Date()} />

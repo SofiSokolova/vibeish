@@ -2,7 +2,13 @@ import type { CategorySlug } from '@/constants/categories';
 import type { CitySlug } from '@/constants/cities';
 import type { SkillLevel } from '@/constants/skill-levels';
 
-export type CostType = 'free' | 'split' | 'paid';
+/** What taking part costs: nothing, chipping in, or a price. The values are `listings.cost_type`. */
+export const CostType = {
+  Free: 'free',
+  Split: 'split',
+  Paid: 'paid',
+} as const;
+export type CostType = (typeof CostType)[keyof typeof CostType];
 
 /** A listing as a feed card shows it. */
 export type FeedItem = {
@@ -31,11 +37,22 @@ export type FeedItem = {
   };
 };
 
-/** Which way a card left the feed: right asks to join (vibe), left skips it (nah). */
-export type SwipeDirection = 'left' | 'right';
+/**
+ * Which way a card left the feed: right asks to join (vibe), left skips it (nah). The values
+ * are `swipes.direction`.
+ */
+export const SwipeDirection = {
+  Left: 'left',
+  Right: 'right',
+} as const;
+export type SwipeDirection = (typeof SwipeDirection)[keyof typeof SwipeDirection];
 
 /** The feed's quick date choices. */
-export type DateFilter = 'today' | 'weekend';
+export const DateFilter = {
+  Today: 'today',
+  Weekend: 'weekend',
+} as const;
+export type DateFilter = (typeof DateFilter)[keyof typeof DateFilter];
 
 function atMidnight(date: Date, addDays = 0): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + addDays);
@@ -44,7 +61,7 @@ function atMidnight(date: Date, addDays = 0): Date {
 /** Whether a listing starts on the chosen days, in the device's time zone. */
 export function matchesDate(startsAt: Date, filter: DateFilter | null, now: Date): boolean {
   if (filter === null) return true;
-  if (filter === 'today') return startsAt >= atMidnight(now) && startsAt < atMidnight(now, 1);
+  if (filter === DateFilter.Today) return startsAt >= atMidnight(now) && startsAt < atMidnight(now, 1);
   // This weekend: the coming Saturday and Sunday, or the current ones at the weekend.
   const weekday = now.getDay();
   const saturday = atMidnight(now, weekday === 0 ? -1 : 6 - weekday);
@@ -112,7 +129,7 @@ export function sampleListings(now: Date): FeedItem[] {
       placeName: 'Kadriorg',
       groupMax: 4,
       spotsLeft: 1,
-      costType: 'split',
+      costType: CostType.Split,
       costEur: 5,
       author: { name: 'Марта', avatarPath: null, level: 2 },
     },
@@ -128,7 +145,7 @@ export function sampleListings(now: Date): FeedItem[] {
       placeName: 'Telliskivi',
       groupMax: 6,
       spotsLeft: 2,
-      costType: 'split',
+      costType: CostType.Split,
       costEur: 10,
       author: { name: 'Артём', avatarPath: null, level: 1 },
     },
@@ -144,7 +161,7 @@ export function sampleListings(now: Date): FeedItem[] {
       placeName: 'Pirita',
       groupMax: 8,
       spotsLeft: 3,
-      costType: 'free',
+      costType: CostType.Free,
       costEur: null,
       author: { name: 'Лиис', avatarPath: null, level: 3 },
     },
