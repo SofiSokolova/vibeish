@@ -11,7 +11,8 @@ import { Logo } from '@/components/logo';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { useEffects, useTheme } from '@/hooks/use-theme';
+import { useAuth } from '@/lib/auth';
 import { authErrorKey, type AuthErrorKey } from '@/lib/auth-errors';
 import { supabase } from '@/lib/supabase';
 
@@ -50,7 +51,9 @@ type SignInWork = (typeof SignInWork)[keyof typeof SignInWork];
 export default function SignInScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
+  const fx = useEffects();
   const insets = useSafeAreaInsets();
+  const { accountDeleted } = useAuth();
   const [step, setStep] = useState<SignInStep>(SignInStep.Email);
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -138,6 +141,11 @@ export default function SignInScreen() {
 
           {step === SignInStep.Email ? (
             <View style={styles.form}>
+              {accountDeleted ? (
+                <View style={[styles.notice, { backgroundColor: fx.glass, borderColor: fx.glassBorder }]}>
+                  <ThemedText type="small">{t('auth.accountDeleted')}</ThemedText>
+                </View>
+              ) : null}
               <TextField
                 label={t('auth.email')}
                 error={error ? t(error) : null}
@@ -269,6 +277,13 @@ const styles = StyleSheet.create({
   form: {
     marginTop: 36,
     gap: 12,
+  },
+  notice: {
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    borderRadius: Spacing.three,
+    borderWidth: 1,
+    alignItems: 'center',
   },
   links: {
     flexDirection: 'row',

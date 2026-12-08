@@ -6,9 +6,10 @@ import { useEffects, useTheme } from '@/hooks/use-theme';
 
 /**
  * `primary` for the main action of a screen, `accent` for one in the neon gradient (such as
- * publishing a meetup), `secondary` for others, `link` for quiet text actions.
+ * publishing a meetup), `secondary` for others, `danger` for one that destroys something (such
+ * as deleting the account), `link` for quiet text actions.
  */
-type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'link';
+type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'danger' | 'link';
 
 type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   title: string;
@@ -27,12 +28,14 @@ export function Button({ title, variant = 'primary', loading = false, disabled, 
     primary: theme.text,
     accent: 'transparent',
     secondary: fx.glass,
+    danger: fx.glass,
     link: 'transparent',
   };
   const colors: Record<ButtonVariant, string> = {
     primary: theme.background,
     accent: fx.create.icon,
     secondary: theme.text,
+    danger: theme.danger,
     link: theme.textSecondary,
   };
   const background = backgrounds[variant];
@@ -50,7 +53,7 @@ export function Button({ title, variant = 'primary', loading = false, disabled, 
         { backgroundColor: background },
         variant === 'accent' && { backgroundImage: fx.create.background },
         // Glass with a faint edge, which keeps it visible on cards and in dialogs too.
-        variant === 'secondary' && { borderWidth: 1, borderColor: theme.border },
+        (variant === 'secondary' || variant === 'danger') && { borderWidth: 1, borderColor: theme.border },
         pressed && styles.pressed,
         Boolean(disabled) && !loading && styles.disabled,
       ]}

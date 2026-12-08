@@ -248,7 +248,12 @@
     "rules": "Yhteisön säännöt",
     "signOut": "Kirjaudu ulos",
     "version": "Vibeish {{version}}",
-    "saveCity": "Tallenna"
+    "saveCity": "Tallenna",
+    "account": "Tili",
+    "deleteAccount": "Poista tili",
+    "deleteTitle": "Poistetaanko tili?",
+    "deleteBody": "Profiilisi, kuvasi, pyyntösi ja viestisi poistetaan. Järjestämäsi tapaamiset ja niiden chatit katoavat kaikilta. Tiliä ei voi palauttaa.",
+    "deleteConfirm": "Poista pysyvästi"
   },
   "category": {
     "table_tennis": "Pöytätennis",
@@ -321,7 +326,8 @@
       "codeInvalid": "Koodi on väärä tai vanhentunut. Tarkista se tai pyydä uusi.",
       "tooManyRequests": "Liian monta yritystä. Odota hetki ja yritä uudelleen.",
       "emailNotAllowed": "Emme voi vielä lähettää viestejä tähän osoitteeseen."
-    }
+    },
+    "accountDeleted": "Tili on poistettu."
   },
   "onboarding": {
     "progress": "Vaihe {{step}}/{{total}}",

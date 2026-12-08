@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, use, useEffect, useState, type PropsWithChildren } from 'react';
 
 import i18n, { isAppLanguage } from '@/i18n';
+import { removeAllPhotos } from '@/lib/avatar';
 import { supabase } from '@/lib/supabase';
 
 /** Whether the signed-in person has finished onboarding, which is when their profile is created. */
@@ -25,6 +26,13 @@ type AuthContextValue = {
   markProfileComplete: () => void;
   /** Signs out on this device only. Resolves to false if that failed, e.g. without internet. */
   signOut: () => Promise<boolean>;
+  /**
+   * Deletes the signed-in person's account with all their data, then signs out on this device.
+   * Resolves to false if that failed, e.g. without internet; trying again is safe.
+   */
+  deleteAccount: () => Promise<boolean>;
+  /** True once an account was deleted on this device, until someone signs in again; sign-in says so. */
+  accountDeleted: boolean;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -49,6 +57,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [isReady, setIsReady] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [profileCheck, setProfileCheck] = useState<ProfileCheck | null>(null);
+  const [accountDeleted, setAccountDeleted] = useState(false);
 
   const userId = session?.user.id ?? null;
 
@@ -57,7 +66,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     // Only state is set here: Supabase advises against calling it back from inside this callback.
     const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
-      if (!nextSession) setIsReady(true);
+      if (nextSession) setAccountDeleted(false);
+      else setIsReady(true);
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -122,6 +132,26 @@ export function AuthProvider({ children }: PropsWithChildren) {
       const { error } = await supabase.auth.signOut({ scope: 'local' });
       return !error;
     },
+    deleteAccount: async () => {
+      if (!userId) return false;
+      // Photos first: the server keeps the account while any of them is left.
+      try {
+        await removeAllPhotos(userId);
+      } catch (error) {
+        console.warn('Could not remove the photos of the account:', error);
+        return false;
+      }
+      const { error } = await supabase.rpc('delete_account');
+      if (error) {
+        console.warn('Could not delete the account:', error.message);
+        return false;
+      }
+      setAccountDeleted(true);
+      // The server has already ended the session; this forgets it on the device as well.
+      const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' });
+      return !signOutError;
+    },
+    accountDeleted,
   };
 
   return <AuthContext value={value}>{children}</AuthContext>;

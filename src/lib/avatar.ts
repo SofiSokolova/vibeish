@@ -75,6 +75,20 @@ export async function removePhoto(path: string) {
   if (error) console.warn('Could not remove an old profile photo:', error.message);
 }
 
+/**
+ * Removes every file in the person's folder, which deleting the account needs first. Throws
+ * when that failed, so the account stays until its photos are gone.
+ */
+export async function removeAllPhotos(userId: string) {
+  const { data, error } = await supabase.storage.from(BUCKET).list(userId, { limit: 1000 });
+  if (error) throw error;
+  if (data.length === 0) return;
+  const { error: removeError } = await supabase.storage
+    .from(BUCKET)
+    .remove(data.map((file) => `${userId}/${file.name}`));
+  if (removeError) throw removeError;
+}
+
 /** A temporary link to the photo at this path; null without a photo and while the link is made. */
 export function usePhotoUrl(path: string | null): string | null {
   const [link, setLink] = useState<{ path: string; url: string } | null>(null);

@@ -27,20 +27,24 @@ const OpenDialog = {
   Language: 'language',
   City: 'city',
   Rules: 'rules',
+  DeleteAccount: 'deleteAccount',
 } as const;
 type OpenDialog = (typeof OpenDialog)[keyof typeof OpenDialog];
 
 /**
  * Settings, as in the design: the account's email, the app's language and the city, the
- * theme, and the community rules. Signing out stays pinned at the bottom with the version.
+ * theme, the community rules, and deleting the account after a confirmation. Signing out
+ * stays pinned at the bottom with the version.
  */
 export default function SettingsScreen() {
   const { t, i18n } = useTranslation();
-  const { session, signOut } = useAuth();
+  const { session, signOut, deleteAccount } = useAuth();
   const { profile } = useMyProfile();
   const [open, setOpen] = useState<OpenDialog | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
   const email = session?.user.email;
   const language = isAppLanguage(i18n.resolvedLanguage) ? i18n.resolvedLanguage : 'en';
   let city: string | null = null;
@@ -55,6 +59,16 @@ export default function SettingsScreen() {
     if (!(await signOut())) {
       setSigningOut(false);
       setSignOutFailed(true);
+    }
+  }
+
+  async function handleDelete() {
+    setDeleting(true);
+    setDeleteFailed(false);
+    // On success the root layout closes the app's screens and opens sign-in.
+    if (!(await deleteAccount())) {
+      setDeleting(false);
+      setDeleteFailed(true);
     }
   }
 
@@ -92,6 +106,10 @@ export default function SettingsScreen() {
         <SettingsGroup title={t('settings.safety')}>
           <SettingsRow label={t('settings.rules')} onPress={() => setOpen(OpenDialog.Rules)} />
         </SettingsGroup>
+
+        <SettingsGroup title={t('settings.account')}>
+          <SettingsRow label={t('settings.deleteAccount')} danger onPress={() => setOpen(OpenDialog.DeleteAccount)} />
+        </SettingsGroup>
       </Screen>
 
       <LanguageDialog visible={open === OpenDialog.Language} onClose={close} />
@@ -99,6 +117,18 @@ export default function SettingsScreen() {
       {open === OpenDialog.City && profile ? <CityDialog profile={profile} onClose={close} /> : null}
       <Dialog visible={open === OpenDialog.Rules} title={t('settings.rules')} closeLabel={t('common.done')} onClose={close}>
         <CommunityRules />
+      </Dialog>
+      <Dialog
+        visible={open === OpenDialog.DeleteAccount}
+        title={t('settings.deleteTitle')}
+        closeLabel={t('common.cancel')}
+        onClose={() => {
+          setDeleteFailed(false);
+          close();
+        }}
+        action={{ label: t('settings.deleteConfirm'), onPress: () => void handleDelete(), loading: deleting, danger: true }}>
+        <ThemedText themeColor="textSecondary">{t('settings.deleteBody')}</ThemedText>
+        <FieldError error={deleteFailed ? t('common.errors.generic') : null} />
       </Dialog>
     </>
   );
@@ -126,12 +156,20 @@ function SettingsGroup({ title, children }: { title: string; children: ReactNode
   );
 }
 
+type SettingsRowProps = {
+  label: string;
+  value?: string;
+  onPress?: () => void;
+  /** For a row that leads to destroying something, like deleting the account. */
+  danger?: boolean;
+};
+
 /** A setting's name and current value; with `onPress` it opens the choice, shown by the arrow. */
-function SettingsRow({ label, value, onPress }: { label: string; value?: string; onPress?: () => void }) {
+function SettingsRow({ label, value, onPress, danger = false }: SettingsRowProps) {
   const theme = useTheme();
   const content = (
     <>
-      <ThemedText style={styles.rowLabel}>{label}</ThemedText>
+      <ThemedText style={[styles.rowLabel, danger && { color: theme.danger }]}>{label}</ThemedText>
       <ThemedText numberOfLines={1} themeColor="textSecondary" style={styles.rowValue}>
         {value}
       </ThemedText>

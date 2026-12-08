@@ -248,7 +248,12 @@
     "rules": "Kogukonna reeglid",
     "signOut": "Logi välja",
     "version": "Vibeish {{version}}",
-    "saveCity": "Salvesta"
+    "saveCity": "Salvesta",
+    "account": "Konto",
+    "deleteAccount": "Kustuta konto",
+    "deleteTitle": "Kas kustutada konto?",
+    "deleteBody": "Sinu profiil, foto, soovid ja sõnumid kustutatakse. Sinu korraldatud kohtumised kaovad koos vestlustega kõigi jaoks. Kontot ei saa hiljem taastada.",
+    "deleteConfirm": "Kustuta jäädavalt"
   },
   "category": {
     "table_tennis": "Lauatennis",
@@ -321,7 +326,8 @@
       "codeInvalid": "Kood on vale või aegunud. Kontrolli seda või küsi uus.",
       "tooManyRequests": "Liiga palju katseid. Oota minut ja proovi uuesti.",
       "emailNotAllowed": "Sellele aadressile me veel kirju saata ei saa."
-    }
+    },
+    "accountDeleted": "Konto on kustutatud."
   },
   "onboarding": {
     "progress": "Samm {{step}}/{{total}}",

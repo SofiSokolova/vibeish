@@ -77,6 +77,8 @@ const users = {
   frank: '00000000-0000-4000-8000-000000000010', // lives in a city that is not supported yet
   grace: '00000000-0000-4000-8000-000000000011', // picks hobbies during onboarding
   henry: '00000000-0000-4000-8000-000000000012', // sends a wrong list of hobbies
+  ivy: '00000000-0000-4000-8000-000000000013', // organizes a meetup, then deletes the account
+  jack: '00000000-0000-4000-8000-000000000014', // joins Ivy's meetup, then deletes the account
 };
 
 // Kadriorg park, about 2 km from the centre of Tallinn.
@@ -856,6 +858,7 @@ await test('the API schema holds only the security definer functions the app cal
       'admin_unban_user',
       'complete_onboarding',
       'decline_application',
+      'delete_account',
       'register_push_token',
       'withdraw_application',
     ]
@@ -879,6 +882,76 @@ await test('editing a meetup keeps it approved', async () => {
   await as('alice', () => run(`update public.listings set title = 'Chess by the sea' where id = $1`, [unmoderated]));
   const [row] = await run('select moderation_status from public.listings where id = $1', [unmoderated]);
   assert.equal(row.moderation_status, 'approved');
+});
+
+console.log('\nDeleting an account');
+
+let farewell;
+let farewellChat;
+
+await test('signed-out visitors cannot delete an account', () =>
+  asAnon(() => fails(run('select public.delete_account()'), /permission denied/))
+);
+
+await test('an account stays while its photos are left', async () => {
+  for (const name of ['ivy', 'jack']) {
+    const displayName = name[0].toUpperCase() + name.slice(1);
+    await as(name, () =>
+      run(`select public.complete_onboarding($1, $2::date, '{en}', 'tallinn', 'en')`, [displayName, yearsAgo(30)])
+    );
+  }
+  // Ivy's meetup with Jack accepted into it, so it has a chat.
+  [farewell] = await as('ivy', () => insertListing({ title: 'Farewell table tennis' }));
+  await as('dave', () => run(`select public.admin_moderate_listing($1, 'approved')`, [farewell.id]));
+  await as('jack', () => run(`select public.swipe_listing($1, 'right')`, [farewell.id]));
+  const [{ id: application }] = await as('ivy', () =>
+    run('select id from public.applications where listing_id = $1', [farewell.id])
+  );
+  await as('ivy', () => run('select public.accept_application($1)', [application]));
+  [{ id: farewellChat }] = await run('select id from public.chats where listing_id = $1', [farewell.id]);
+  const [{ id: message }] = await as('jack', () =>
+    run(`insert into public.messages (chat_id, body) values ($1, 'Bye, losers') returning id`, [farewellChat])
+  );
+  await as('ivy', () =>
+    run(`insert into public.reports (target_message_id, reason) values ($1, 'harassment')`, [message])
+  );
+
+  await as('jack', () => addPhoto(photo('jack')));
+  await as('jack', () => fails(run('select public.delete_account()'), /photos_left/));
+  assert.equal((await run('select id from public.profiles where id = $1', [users.jack])).length, 1);
+  await as('jack', () => run('delete from storage.objects where name = $1', [photo('jack')]));
+});
+
+await test('people delete their own account and nobody else', async () => {
+  await as('jack', () => run('select public.delete_account()'));
+  assert.equal((await run('select id from auth.users where id = $1', [users.jack])).length, 0);
+  assert.equal((await run('select id from public.profiles where id = $1', [users.jack])).length, 0);
+  assert.equal((await run('select id from public.profiles where id = $1', [users.ivy])).length, 1);
+});
+
+await test('a deleted account frees its spot and leaves the chat with its messages', async () => {
+  const [listing] = await run('select accepted_count from public.listings where id = $1', [farewell.id]);
+  assert.equal(listing.accepted_count, 0);
+  const members = await run('select user_id from public.chat_members where chat_id = $1', [farewellChat]);
+  assert.deepEqual(
+    members.map((row) => row.user_id),
+    [users.ivy]
+  );
+  assert.equal((await run('select id from public.messages where chat_id = $1', [farewellChat])).length, 0);
+});
+
+await test('reports keep their copy of what a deleted account wrote', async () => {
+  const [report] = await run(
+    `select target_user_id, target_snapshot ->> 'body' as body from public.reports where reporter_id = $1`,
+    [users.ivy]
+  );
+  assert.deepEqual(report, { target_user_id: null, body: 'Bye, losers' });
+});
+
+await test("an organizer's deleted account takes their meetups and chats along", async () => {
+  await as('ivy', () => run('select public.delete_account()'));
+  assert.equal((await run('select id from public.listings where id = $1', [farewell.id])).length, 0);
+  assert.equal((await run('select id from public.chats where id = $1', [farewellChat])).length, 0);
 });
 
 console.log('\nConsistency with the app');

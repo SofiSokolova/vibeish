@@ -248,7 +248,12 @@
     "rules": "Community rules",
     "signOut": "Sign out",
     "version": "Vibeish {{version}}",
-    "saveCity": "Save"
+    "saveCity": "Save",
+    "account": "Account",
+    "deleteAccount": "Delete account",
+    "deleteTitle": "Delete your account?",
+    "deleteBody": "Your profile, photo, requests and messages will be deleted. Meetups you organize will disappear for everyone, along with their chats. You won't be able to get the account back.",
+    "deleteConfirm": "Delete for good"
   },
   "category": {
     "table_tennis": "Table tennis",
@@ -321,7 +326,8 @@
       "codeInvalid": "This code is wrong or has expired. Check it or get a new one.",
       "tooManyRequests": "Too many attempts. Wait a minute and try again.",
       "emailNotAllowed": "We can't send email to this address yet."
-    }
+    },
+    "accountDeleted": "Your account has been deleted."
   },
   "onboarding": {
     "progress": "Step {{step}} of {{total}}",

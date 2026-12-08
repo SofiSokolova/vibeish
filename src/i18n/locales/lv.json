@@ -248,7 +248,12 @@
     "rules": "Kopienas noteikumi",
     "signOut": "Iziet",
     "version": "Vibeish {{version}}",
-    "saveCity": "Saglabāt"
+    "saveCity": "Saglabāt",
+    "account": "Konts",
+    "deleteAccount": "Dzēst kontu",
+    "deleteTitle": "Dzēst kontu?",
+    "deleteBody": "Tavs profils, foto, pieteikumi un ziņas tiks dzēsti. Tevis rīkotās tikšanās kopā ar čatiem pazudīs visiem. Kontu atjaunot nevarēs.",
+    "deleteConfirm": "Dzēst neatgriezeniski"
   },
   "category": {
     "table_tennis": "Galda teniss",
@@ -321,7 +326,8 @@
       "codeInvalid": "Kods ir nepareizs vai novecojis. Pārbaudi to vai pieprasi jaunu.",
       "tooManyRequests": "Pārāk daudz mēģinājumu. Pagaidi minūti un mēģini vēlreiz.",
       "emailNotAllowed": "Uz šo adresi mēs vēl nevaram sūtīt vēstules."
-    }
+    },
+    "accountDeleted": "Konts ir dzēsts."
   },
   "onboarding": {
     "progress": "{{step}}. solis no {{total}}",

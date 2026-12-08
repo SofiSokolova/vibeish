@@ -880,6 +880,10 @@ export type Database = {
         Args: { p_application_id: string }
         Returns: undefined
       }
+      delete_account: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       distance_km: {
         Args: { lat1: number; lat2: number; lng1: number; lng2: number }
         Returns: number

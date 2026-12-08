@@ -17,8 +17,11 @@ type DialogProps = {
   /** Text of the button at the bottom, which closes the dialog. */
   closeLabel: string;
   onClose: () => void;
-  /** A main action above the close button, such as confirming. */
-  action?: { label: string; onPress: () => void; loading?: boolean };
+  /**
+   * A main action above the close button, such as confirming; `danger` when it destroys
+   * something, like deleting the account.
+   */
+  action?: { label: string; onPress: () => void; loading?: boolean; danger?: boolean };
   children: ReactNode;
 };
 
@@ -70,7 +73,12 @@ export function Dialog({ visible, title, closeLabel, onClose, action, children }
           </ScrollView>
           <View style={styles.actions}>
             {action ? (
-              <Button variant="accent" title={action.label} loading={action.loading} onPress={action.onPress} />
+              <Button
+                variant={action.danger ? 'danger' : 'accent'}
+                title={action.label}
+                loading={action.loading}
+                onPress={action.onPress}
+              />
             ) : null}
             <Button
               variant={action ? 'secondary' : 'primary'}
