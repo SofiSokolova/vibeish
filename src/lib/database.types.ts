@@ -822,6 +822,13 @@ export type Database = {
         Returns: undefined
       }
       admin_unban_user: { Args: { p_user_id: string }; Returns: undefined }
+      chat_unread_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          listing_id: string
+          unread: number
+        }[]
+      }
       complete_onboarding: {
         Args: {
           p_birth_date: string

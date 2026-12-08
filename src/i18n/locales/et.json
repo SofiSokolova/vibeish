@@ -11,7 +11,8 @@
     "close": "Sulge"
   },
   "menu": {
-    "title": "Menüü"
+    "title": "Menüü",
+    "meetupsWithNew": "Minu kohtumised, uusi sõnumeid: {{number}}"
   },
   "feed": {
     "title": "Voog",
@@ -76,7 +77,10 @@
     "mineEmpty": "Siia ilmuvad kohtumised, mille sa lood.",
     "requestsEmpty": "Siia ilmuvad kohtumised, millega soovid liituda.",
     "loadError": "Kohtumisi ei õnnestunud laadida. Kontrolli internetiühendust ja proovi uuesti.",
-    "requestsWithNew": "Soovid, uusi: {{number}}"
+    "requestsWithNew": "Soovid, uusi: {{number}}",
+    "chat": "Vestlus",
+    "openChat": "Ava vestlus",
+    "chatWithNew": "Vestlus, uusi sõnumeid: {{number}}"
   },
   "requests": {
     "title": "Soovid",
@@ -97,7 +101,9 @@
       "gone": "Sellele soovile on juba vastatud või see on tagasi võetud."
     },
     "loadError": "Soove ei õnnestunud laadida. Kontrolli internetiühendust ja proovi uuesti.",
-    "missing": "Kohtumist ei leitud."
+    "missing": "Kohtumist ei leitud.",
+    "chat": "Grupi vestlus",
+    "chatWithNew": "Grupi vestlus, uusi sõnumeid: {{number}}"
   },
   "meetup": {
     "title": "Kohtumine",
@@ -109,6 +115,25 @@
     "paidPrice": "{{price}} inimese kohta",
     "respond": "VIBE · soovin liituda",
     "withdrawn": "Soov on tagasi võetud"
+  },
+  "chat": {
+    "title": "Vestlus",
+    "members": "Vestluses: {{number}}",
+    "messages": "Sõnumid",
+    "opened": "Vestlus on avatud: siin on korraldaja, kõik kohtumisele kutsutud ja bot {{bot}}.",
+    "botName": "Vibi",
+    "botLabel": "bot",
+    "botHello": "Tere kõigile! Tutvuge ja leppige detailid kokku, ärge häbenege. Ilma ebaviisakuse ja spämmita: sõnumeid kontrollib tehisintellekt.",
+    "rules": "Reeglid",
+    "placeholder": "Sõnum",
+    "send": "Saada",
+    "sending": "Saadetakse",
+    "delivered": "Kohale toimetatud",
+    "read": "Loetud",
+    "hidden": "Modereerimine peitis sõnumi",
+    "hiddenWithReason": "Modereerimine peitis sõnumi: {{reason}}",
+    "notYet": "Vestlus avaneb, kui korraldaja kutsub esimese inimese.",
+    "loadError": "Vestlust ei õnnestunud laadida. Kontrolli internetiühendust ja proovi uuesti."
   },
   "create": {
     "title": "Uus kohtumine",

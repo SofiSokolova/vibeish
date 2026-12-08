@@ -665,6 +665,38 @@ await test('people outside a chat neither read nor write in it', async () => {
   );
 });
 
+await test('unread counts cover messages from others since the last read', async () => {
+  // Unread messages in this listing's chat, or null for someone outside it.
+  const unread = async (user) => {
+    const rows = await as(user, () => run('select listing_id, unread from public.chat_unread_counts()'));
+    return rows.find((row) => row.listing_id === listing.id)?.unread ?? null;
+  };
+  assert.equal(await unread('alice'), 1);
+  assert.equal(await unread('bob'), 0);
+  await as('alice', () =>
+    run('update public.chat_members set last_read_at = now() where chat_id = $1 and user_id = $2', [
+      chatId,
+      users.alice,
+    ])
+  );
+  assert.equal(await unread('alice'), 0);
+  assert.equal(await unread('carol'), null);
+});
+
+await test('members cannot mark a chat as read for someone else', async () => {
+  await as('alice', () =>
+    run(`update public.chat_members set last_read_at = 'infinity' where chat_id = $1 and user_id = $2`, [
+      chatId,
+      users.bob,
+    ])
+  );
+  const [row] = await run('select last_read_at from public.chat_members where chat_id = $1 and user_id = $2', [
+    chatId,
+    users.bob,
+  ]);
+  assert.equal(row.last_read_at, null);
+});
+
 await test('a hidden message stays visible only to its sender', async () => {
   await as('dave', () => run(`select public.admin_hide_message($1, 'Rude')`, [bobMessage]));
   assert.equal(

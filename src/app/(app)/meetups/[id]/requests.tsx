@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
@@ -19,6 +19,7 @@ import { Spacing } from '@/constants/theme';
 import { useEffects, useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
 import { isNetworkFailure } from '@/lib/auth-errors';
+import { loadUnreadCounts } from '@/lib/chat';
 import {
   answerRequest,
   loadMeetupRequests,
@@ -53,6 +54,8 @@ type Loaded = {
   id: string;
   attempt: number;
   meetup: MeetupRequests | typeof MISSING_MEETUP;
+  /** Unread messages in the meetup's chat, or undefined while it has none. */
+  unread: number | undefined;
 };
 
 /**
@@ -76,10 +79,10 @@ export default function MeetupRequestsScreen() {
   useEffect(() => {
     if (!userId || !id) return;
     let current = true;
-    void loadMeetupRequests(userId, id).then((meetup) => {
+    void Promise.all([loadMeetupRequests(userId, id), loadUnreadCounts()]).then(([meetup, unread]) => {
       if (!current) return;
-      if (meetup) {
-        setLoaded({ userId, id, attempt, meetup });
+      if (meetup && unread) {
+        setLoaded({ userId, id, attempt, meetup, unread: unread.get(id) });
         setFailed(false);
       } else {
         setFailed(true);
@@ -146,7 +149,7 @@ export default function MeetupRequestsScreen() {
     const full = data.going >= data.groupMax;
     content = (
       <>
-        <GroupSummary meetup={data} full={full} />
+        <GroupSummary meetup={data} full={full} unread={loaded?.unread} />
         <SectionHeader title={t('requests.new')} />
         {data.waiting.length > 0 ? (
           <View role="list" style={styles.list}>
@@ -197,7 +200,11 @@ function listNames(names: string[], locale: string): string {
 }
 
 /** Who is in the group so far, as faces and names, and how many spots are left. */
-function GroupSummary({ meetup, full }: { meetup: MeetupRequests; full: boolean }) {
+/**
+ * Who is in the group so far, as faces and names, how many spots are left, and the group's
+ * chat with its unread messages once someone is invited.
+ */
+function GroupSummary({ meetup, full, unread }: { meetup: MeetupRequests; full: boolean; unread: number | undefined }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const fx = useEffects();
@@ -237,6 +244,26 @@ function GroupSummary({ meetup, full }: { meetup: MeetupRequests; full: boolean 
           {full ? t('requests.full') : spots}
         </ThemedText>
       </View>
+      {/* The chat opens with the first invitation, so one made here counts too. */}
+      {unread !== undefined || meetup.invited.length > 0 ? (
+        <Pressable
+          role="button"
+          aria-label={unread ? t('requests.chatWithNew', { number: unread }) : t('requests.chat')}
+          onPress={() => router.push({ pathname: '/meetups/[id]/chat', params: { id: meetup.id } })}
+          style={({ pressed }) => [
+            styles.chatButton,
+            { borderColor: `${theme.picked}88`, backgroundColor: `${theme.picked}14` },
+            pressed && styles.pressed,
+          ]}>
+          <Icon name={ICONS.chat} color={theme.picked} size={22} />
+          {unread ? (
+            // The page's own background reads well on the pink in both themes.
+            <View style={[styles.chatBadge, { backgroundColor: theme.brandPink }]}>
+              <ThemedText style={[styles.chatBadgeText, { color: theme.background }]}>{unread}</ThemedText>
+            </View>
+          ) : null}
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -424,6 +451,30 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 19,
     fontWeight: 700,
+  },
+  chatButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chatBadge: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 5,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chatBadgeText: {
+    fontSize: 11,
+    lineHeight: 14,
+    fontWeight: 800,
   },
   groupSpots: {
     fontSize: 13,

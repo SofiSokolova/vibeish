@@ -17,6 +17,7 @@ import { Spacing } from '@/constants/theme';
 import { useEffects, useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
 import { isNetworkFailure } from '@/lib/auth-errors';
+import { loadUnreadCounts } from '@/lib/chat';
 import { formatDay, formatWhen } from '@/lib/feed';
 import {
   loadMyMeetups,
@@ -75,6 +76,8 @@ type Loaded = {
   now: Date;
   mine: MyMeetup[];
   requests: MyRequest[];
+  /** Unread messages in each chat the person is in, by meetup. */
+  unread: Map<string, number>;
 };
 
 type WithdrawErrorKey = 'common.errors.network' | 'common.errors.generic';
@@ -101,15 +104,17 @@ export default function MeetupsScreen() {
       const now = new Date();
       // A meetup stays in the list until the end of its day.
       const since = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      void Promise.all([loadMyMeetups(userId, since), loadMyRequests(userId, since)]).then(([mine, requests]) => {
-        if (!current) return;
-        if (mine && requests) {
-          setLoaded({ userId, attempt, now, mine, requests });
-          setFailed(false);
-        } else {
-          setFailed(true);
-        }
-      });
+      void Promise.all([loadMyMeetups(userId, since), loadMyRequests(userId, since), loadUnreadCounts()]).then(
+        ([mine, requests, unread]) => {
+          if (!current) return;
+          if (mine && requests && unread) {
+            setLoaded({ userId, attempt, now, mine, requests, unread });
+            setFailed(false);
+          } else {
+            setFailed(true);
+          }
+        },
+      );
       return () => {
         current = false;
       };
@@ -165,7 +170,7 @@ export default function MeetupsScreen() {
       data.mine.length > 0 ? (
         <View role="list" style={styles.list}>
           {data.mine.map((meetup) => (
-            <MyMeetupCard key={meetup.id} meetup={meetup} now={data.now} />
+            <MyMeetupCard key={meetup.id} meetup={meetup} now={data.now} unread={data.unread.get(meetup.id)} />
           ))}
         </View>
       ) : (
@@ -181,7 +186,13 @@ export default function MeetupsScreen() {
       data.requests.length > 0 ? (
         <View role="list" style={styles.list}>
           {data.requests.map((request) => (
-            <MyRequestCard key={request.id} request={request} now={data.now} onWithdraw={() => openWithdraw(request)} />
+            <MyRequestCard
+              key={request.id}
+              request={request}
+              now={data.now}
+              unread={data.unread.get(request.meetup.id)}
+              onWithdraw={() => openWithdraw(request)}
+            />
           ))}
         </View>
       ) : (
@@ -263,8 +274,11 @@ function useWhen(startsAt: Date, timeTbd: boolean, now: Date): string {
     : formatWhen(startsAt, now, i18n.language);
 }
 
-/** A meetup the person created, with where it stands. */
-function MyMeetupCard({ meetup, now }: { meetup: MyMeetup; now: Date }) {
+/**
+ * A meetup the person created, with where it stands. `unread` counts the chat's unread
+ * messages and is undefined while the meetup has no chat.
+ */
+function MyMeetupCard({ meetup, now, unread }: { meetup: MyMeetup; now: Date; unread: number | undefined }) {
   const { t } = useTranslation();
   const when = useWhen(meetup.startsAt, meetup.timeTbd, now);
   const open = meetup.state === MeetupState.Live || meetup.state === MeetupState.Requests;
@@ -306,16 +320,35 @@ function MyMeetupCard({ meetup, now }: { meetup: MyMeetup; now: Date }) {
             meetup.newRequests > 0 ? t('meetups.requestsWithNew', { number: meetup.newRequests }) : undefined
           }
           badge={meetup.newRequests}
-          main
+          look="main"
           onPress={() => router.push({ pathname: '/meetups/[id]/requests', params: { id: meetup.id } })}
         />
       ) : null}
+      {unread === undefined ? null : (
+        <CardAction
+          label={t('meetups.chat')}
+          accessibleLabel={unread > 0 ? t('meetups.chatWithNew', { number: unread }) : undefined}
+          badge={unread}
+          look="plain"
+          onPress={() => router.push({ pathname: '/meetups/[id]/chat', params: { id: meetup.id } })}
+        />
+      )}
     </MeetupCard>
   );
 }
 
-/** The person's request to join someone else's meetup, with where it stands. */
-function MyRequestCard({ request, now, onWithdraw }: { request: MyRequest; now: Date; onWithdraw: () => void }) {
+/** The person's request to join someone else's meetup, with where it stands and, once invited, its chat. */
+function MyRequestCard({
+  request,
+  now,
+  unread,
+  onWithdraw,
+}: {
+  request: MyRequest;
+  now: Date;
+  unread: number | undefined;
+  onWithdraw: () => void;
+}) {
   const { t } = useTranslation();
   const { meetup } = request;
   const when = useWhen(meetup.startsAt, meetup.timeTbd, now);
@@ -332,6 +365,15 @@ function MyRequestCard({ request, now, onWithdraw }: { request: MyRequest; now: 
       look={REQUEST_LOOKS[request.state]}
       note={waiting && request.note ? t('meetups.yourNote', { note: request.note }) : null}>
       {waiting ? <CardAction label={t('meetups.withdraw')} onPress={onWithdraw} /> : null}
+      {request.state === RequestState.Invited && unread !== undefined ? (
+        <CardAction
+          label={t('meetups.openChat')}
+          accessibleLabel={unread > 0 ? t('meetups.chatWithNew', { number: unread }) : undefined}
+          badge={unread}
+          look="main"
+          onPress={() => router.push({ pathname: '/meetups/[id]/chat', params: { id: meetup.id } })}
+        />
+      ) : null}
     </MeetupCard>
   );
 }
@@ -342,16 +384,23 @@ type CardActionProps = {
   accessibleLabel?: string;
   /** A count in a pink badge after the label; nothing shows for 0. */
   badge?: number;
-  /** The card's main action, outlined in pink; otherwise a quiet text button. */
-  main?: boolean;
+  /** `main` is outlined in pink, `plain` in the card's quiet outline, `quiet` is text alone. */
+  look?: 'main' | 'plain' | 'quiet';
   onPress: () => void;
 };
 
 /** A button at the bottom of a card. */
-function CardAction({ label, accessibleLabel, badge = 0, main = false, onPress }: CardActionProps) {
+function CardAction({ label, accessibleLabel, badge = 0, look = 'quiet', onPress }: CardActionProps) {
   const theme = useTheme();
   const fx = useEffects();
   const pink = fx.meetups.status.pink;
+  const { plain } = fx.meetups;
+  const outlines = {
+    main: { borderWidth: 1, borderColor: pink.text, backgroundColor: pink.background },
+    plain: { borderWidth: 1, borderColor: plain.border, backgroundColor: plain.background },
+    quiet: null,
+  };
+  const colors = { main: pink.text, plain: theme.text, quiet: fx.card.meta };
 
   return (
     <Pressable
@@ -360,10 +409,10 @@ function CardAction({ label, accessibleLabel, badge = 0, main = false, onPress }
       onPress={onPress}
       style={({ pressed }) => [
         styles.action,
-        main && { borderWidth: 1, borderColor: pink.text, backgroundColor: pink.background },
+        outlines[look],
         pressed && styles.pressed,
       ]}>
-      <ThemedText style={[styles.actionText, { color: main ? pink.text : fx.card.meta }]}>{label}</ThemedText>
+      <ThemedText style={[styles.actionText, { color: colors[look] }]}>{label}</ThemedText>
       {badge > 0 ? (
         // The page's own background reads well on the pink in both themes.
         <View style={[styles.badge, { backgroundColor: theme.brandPink }]}>

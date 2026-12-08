@@ -11,7 +11,8 @@
     "close": "Aizvērt"
   },
   "menu": {
-    "title": "Izvēlne"
+    "title": "Izvēlne",
+    "meetupsWithNew": "Manas tikšanās, jaunas ziņas: {{number}}"
   },
   "feed": {
     "title": "Plūsma",
@@ -76,7 +77,10 @@
     "mineEmpty": "Šeit parādīsies tikšanās, ko izveidosi.",
     "requestsEmpty": "Šeit parādīsies tikšanās, uz kurām pieteiksies.",
     "loadError": "Neizdevās ielādēt tikšanās. Pārbaudi interneta savienojumu un mēģini vēlreiz.",
-    "requestsWithNew": "Pieteikumi, jauni: {{number}}"
+    "requestsWithNew": "Pieteikumi, jauni: {{number}}",
+    "chat": "Čats",
+    "openChat": "Atvērt čatu",
+    "chatWithNew": "Čats, jaunas ziņas: {{number}}"
   },
   "requests": {
     "title": "Pieteikumi",
@@ -97,7 +101,9 @@
       "gone": "Uz šo pieteikumu jau ir atbildēts, vai tas ir atsaukts."
     },
     "loadError": "Neizdevās ielādēt pieteikumus. Pārbaudi interneta savienojumu un mēģini vēlreiz.",
-    "missing": "Tikšanās nav atrasta."
+    "missing": "Tikšanās nav atrasta.",
+    "chat": "Grupas čats",
+    "chatWithNew": "Grupas čats, jaunas ziņas: {{number}}"
   },
   "meetup": {
     "title": "Tikšanās",
@@ -109,6 +115,25 @@
     "paidPrice": "{{price}} no cilvēka",
     "respond": "VIBE · pieteikties",
     "withdrawn": "Pieteikums ir atsaukts"
+  },
+  "chat": {
+    "title": "Čats",
+    "members": "Čatā: {{number}}",
+    "messages": "Ziņas",
+    "opened": "Čats ir atvērts: šeit ir rīkotājs, visi uz tikšanos uzaicinātie un bots {{bot}}.",
+    "botName": "Vibi",
+    "botLabel": "bots",
+    "botHello": "Sveiki visiem! Iepazīstieties un norunājiet sīkumus, nekautrējieties. Bez rupjībām un mēstulēm: ziņas pārbauda mākslīgais intelekts.",
+    "rules": "Noteikumi",
+    "placeholder": "Ziņa",
+    "send": "Sūtīt",
+    "sending": "Sūta",
+    "delivered": "Piegādāts",
+    "read": "Izlasīts",
+    "hidden": "Moderācija paslēpa ziņu",
+    "hiddenWithReason": "Moderācija paslēpa ziņu: {{reason}}",
+    "notYet": "Čats atvērsies, kad rīkotājs uzaicinās pirmo cilvēku.",
+    "loadError": "Neizdevās ielādēt čatu. Pārbaudi interneta savienojumu un mēģini vēlreiz."
   },
   "create": {
     "title": "Jauna tikšanās",

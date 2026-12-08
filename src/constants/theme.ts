@@ -154,6 +154,23 @@ export const Effects = {
       sendText: '#FFFFFF',
       sendShadow: '0 10px 24px #6A2CFF40',
     },
+    /**
+     * The chat: bubbles of others, your own and the bot's, the read ticks, and the colors that
+     * tell people's names apart.
+     */
+    chat: {
+      other: { background: '#FFFFFF', border: '#14102B14' },
+      mine: 'linear-gradient(135deg, #C8148F, #6A2CFF)',
+      mineText: '#FFFFFF',
+      bot: { background: '#C8148F0A', border: '#C8148F40' },
+      system: '#14102B0D',
+      time: '#4A4466',
+      delivered: '#FFFFFFA6',
+      read: '#7DF9FF',
+      names: ['#00788A', '#8F5B00', '#6E45CC', '#16753F', '#B5471F', '#2F5FBF'],
+      input: { background: '#FFFFFF', border: '#14102B26' },
+      sendGlow: '0 6px 16px #6A2CFF40',
+    },
   },
   dark: {
     screenGlow: 'radial-gradient(ellipse 90% 50% at 50% 0%, #2A0B4A 0%, #07060F 70%)',
@@ -218,6 +235,19 @@ export const Effects = {
       send: 'linear-gradient(#3DFF9A, #3DFF9A)',
       sendText: '#07060F',
       sendShadow: '0 0 24px #3DFF9A66',
+    },
+    chat: {
+      other: { background: '#FFFFFF0F', border: '#EFEAFF1F' },
+      mine: 'linear-gradient(135deg, #FF2BD6, #6A2CFF)',
+      mineText: '#FFFFFF',
+      bot: { background: '#FF2BD60F', border: '#FF2BD655' },
+      system: '#FFFFFF0D',
+      time: '#6F68A0',
+      delivered: '#FFFFFF99',
+      read: '#22F3FF',
+      names: ['#22F3FF', '#FFC83D', '#C77DFF', '#3DFF9A', '#FF8A5C', '#7DB5FF'],
+      input: { background: '#FFFFFF0A', border: '#EFEAFF40' },
+      sendGlow: '0 0 16px #FF2BD666',
     },
   },
 } as const;

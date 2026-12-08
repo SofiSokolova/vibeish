@@ -1,0 +1,656 @@
+import { Image } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { BackButton } from '@/components/back-button';
+import { Button } from '@/components/button';
+import { CommunityRules } from '@/components/community-rules';
+import { Dialog } from '@/components/dialog';
+import { FieldError } from '@/components/form-controls';
+import { Icon } from '@/components/icon';
+import { RoundButton } from '@/components/round-button';
+import { Screen } from '@/components/screen';
+import { ThemedText } from '@/components/themed-text';
+import type { CategorySlug } from '@/constants/categories';
+import { HOBBY_IMAGES } from '@/constants/hobby-images';
+import { ICONS } from '@/constants/icons';
+import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useEffects, useTheme } from '@/hooks/use-theme';
+import { useAuth } from '@/lib/auth';
+import { isNetworkFailure } from '@/lib/auth-errors';
+import {
+  followChat,
+  loadChat,
+  loadMembers,
+  markRead,
+  MessageStatus,
+  NO_CHAT,
+  sendMessage,
+  timeOf,
+  type ChatData,
+  type ChatMessage,
+} from '@/lib/chat';
+import { formatDay, formatWhen } from '@/lib/feed';
+
+/** The longest message, as the database allows. */
+const MESSAGE_MAX_LENGTH = 2000;
+
+type SendErrorKey = 'common.errors.network' | 'common.errors.generic';
+
+/** One load's answer, so a late answer for another meetup or attempt is ignored. */
+type Loaded = { id: string; attempt: number; chat: ChatData | typeof NO_CHAT };
+
+/** A message of the person's own on its way, shown dimmed until it is saved. */
+type Pending = { key: string; body: string };
+
+/**
+ * A meetup's chat, as in the design: the meetup on top, when and where it is, the bot's
+ * greeting and everyone's messages, and the field to write at the bottom. Messages arrive
+ * live, and the ticks on your own light up once someone else has read them.
+ */
+export default function ChatScreen() {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { session } = useAuth();
+  const userId = session?.user.id ?? null;
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!id) return;
+    let current = true;
+    void loadChat(id).then((chat) => {
+      if (!current) return;
+      if (chat) {
+        setLoaded({ id, attempt, chat });
+        setFailed(false);
+      } else {
+        setFailed(true);
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [id, attempt]);
+
+  const data = loaded?.id === id ? loaded.chat : null;
+  if (data && data !== NO_CHAT && userId) return <ChatView key={data.chatId} chat={data} userId={userId} />;
+
+  let content: ReactNode;
+  if (data === NO_CHAT) {
+    content = <Message text={t('chat.notYet')} />;
+  } else if (failed) {
+    content = (
+      <Message text={t('chat.loadError')}>
+        <Button
+          title={t('loadError.retry')}
+          variant="secondary"
+          onPress={() => {
+            setFailed(false);
+            setAttempt((value) => value + 1);
+          }}
+        />
+      </Message>
+    );
+  } else {
+    content = <ActivityIndicator color={theme.textSecondary} style={styles.loading} />;
+  }
+
+  return (
+    <Screen back title={t('chat.title')}>
+      {content}
+    </Screen>
+  );
+}
+
+function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
+  const { t, i18n } = useTranslation();
+  const theme = useTheme();
+  const fx = useEffects();
+  const insets = useSafeAreaInsets();
+  const scroll = useRef<ScrollViewInstance>(null);
+  const [messages, setMessages] = useState(chat.messages);
+  const [members, setMembers] = useState(chat.members);
+  const [pending, setPending] = useState<Pending[]>([]);
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState<SendErrorKey | null>(null);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [now] = useState(() => new Date());
+  const { chatId, listing } = chat;
+  const locale = i18n.language;
+  const sides = { paddingLeft: insets.left + Spacing.three, paddingRight: insets.right + Spacing.three };
+
+  useEffect(
+    () =>
+      followChat(chatId, {
+        onMessage: (message) =>
+          setMessages((current) => (current.some((item) => item.id === message.id) ? current : [...current, message])),
+        onMembersChange: () => {
+          void loadMembers(chatId).then((next) => {
+            if (next) setMembers(next);
+          });
+        },
+      }),
+    [chatId],
+  );
+
+  // Whatever arrives while the chat is open counts as read.
+  const newest = messages.at(-1)?.createdAt ?? null;
+  const readUpTo = members.find((member) => member.userId === userId)?.lastReadAt ?? null;
+  useEffect(() => {
+    if (!newest || (readUpTo && timeOf(readUpTo) >= timeOf(newest))) return;
+    void markRead(chatId, userId, newest);
+  }, [chatId, userId, newest, readUpTo]);
+
+  async function send() {
+    const body = draft.trim();
+    if (!body) return;
+    const key = `pending-${Date.now()}`;
+    setPending((current) => [...current, { key, body }]);
+    setDraft('');
+    setError(null);
+    const result = await sendMessage(chatId, body);
+    setPending((current) => current.filter((item) => item.key !== key));
+    if ('error' in result) {
+      // The text comes back to the field, so nothing written is lost.
+      setDraft((current) => current || body);
+      setError(isNetworkFailure(result.error) ? 'common.errors.network' : 'common.errors.generic');
+      return;
+    }
+    const { message } = result;
+    setMessages((current) => (current.some((item) => item.id === message.id) ? current : [...current, message]));
+  }
+
+  // Each person keeps one color for their name, in the order they joined.
+  const colorOf = (senderId: string) => {
+    const index = members.findIndex((member) => member.userId === senderId);
+    return fx.chat.names[(index < 0 ? members.length : index) % fx.chat.names.length];
+  };
+  const nameOf = (senderId: string) =>
+    members.find((member) => member.userId === senderId)?.name ?? chat.formerNames.get(senderId) ?? '';
+  const statusOf = (message: ChatMessage) =>
+    members.some(
+      (member) =>
+        member.userId !== userId && member.lastReadAt !== null && timeOf(member.lastReadAt) >= timeOf(message.createdAt),
+    )
+      ? MessageStatus.Read
+      : MessageStatus.Delivered;
+
+  const when = listing.timeTbd
+    ? t('feed.dayTimeTbd', { day: formatDay(listing.startsAt, locale) })
+    : formatWhen(listing.startsAt, now, locale);
+  const place = listing.city ? `${listing.placeName}, ${t(`city.${listing.city}`)}` : listing.placeName;
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={[styles.screen, { backgroundColor: theme.background, backgroundImage: fx.screenGlow ?? undefined }]}>
+      <View style={[styles.header, sides, { paddingTop: insets.top + Spacing.three, borderBottomColor: fx.bar.border }]}>
+        <View style={[styles.column, styles.headerRow]}>
+          <BackButton />
+          <HobbyPicture category={listing.category} />
+          <View style={styles.headerText}>
+            <ThemedText role="heading" numberOfLines={1} style={styles.title}>
+              {listing.title}
+            </ThemedText>
+            <ThemedText themeColor="textSecondary" style={styles.subtitle}>
+              {t('chat.members', { number: members.length })}
+            </ThemedText>
+          </View>
+          <RoundButton
+            icon={ICONS.info}
+            label={t('meetup.about')}
+            onPress={() => router.push({ pathname: '/meetups/[id]', params: { id: listing.id } })}
+          />
+        </View>
+      </View>
+
+      <View style={[styles.stripRow, sides]}>
+        <View style={[styles.column, styles.strip, { borderColor: `${theme.picked}44`, backgroundColor: `${theme.picked}0D` }]}>
+          <Icon name={ICONS.place} color={theme.picked} size={18} />
+          <ThemedText style={styles.stripText}>{`${when} · ${place}`}</ThemedText>
+        </View>
+      </View>
+
+      <ScrollView
+        ref={scroll}
+        style={styles.scroll}
+        contentContainerStyle={[styles.messages, sides]}
+        keyboardShouldPersistTaps="handled"
+        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
+        <View role="list" aria-label={t('chat.messages')} style={[styles.column, styles.list]}>
+          <View role="listitem" style={[styles.system, { backgroundColor: fx.chat.system }]}>
+            <ThemedText themeColor="textSecondary" style={styles.systemText}>
+              {t('chat.opened', { bot: t('chat.botName') })}
+            </ThemedText>
+          </View>
+          <BotGreeting time={formatTime(chat.createdAt, now, locale)} onRules={() => setRulesOpen(true)} />
+          {messages.map((message) => {
+            const mine = message.senderId === userId;
+            return (
+              <MessageBubble
+                key={message.id}
+                message={message}
+                mine={mine}
+                name={mine ? null : nameOf(message.senderId)}
+                nameColor={colorOf(message.senderId)}
+                time={formatTime(message.createdAt, now, locale)}
+                status={mine ? statusOf(message) : null}
+              />
+            );
+          })}
+          {pending.map((item) => (
+            <MessageBubble
+              key={item.key}
+              message={{ id: item.key, senderId: userId, body: item.body, createdAt: '', hidden: false, hiddenReason: null }}
+              mine
+              name={null}
+              nameColor=""
+              time=""
+              status={MessageStatus.Sending}
+            />
+          ))}
+        </View>
+      </ScrollView>
+
+      <View
+        style={[
+          styles.composer,
+          sides,
+          { paddingBottom: insets.bottom + 12, borderTopColor: fx.bar.border, backgroundColor: theme.background },
+        ]}>
+        <View style={[styles.column, styles.composerColumn]}>
+          <FieldError error={error ? t(error) : null} />
+          <View style={styles.composerRow}>
+            <TextInput
+              value={draft}
+              onChangeText={(value) => {
+                setDraft(value);
+                setError(null);
+              }}
+              multiline
+              // The web's text area starts two lines tall otherwise.
+              rows={Platform.OS === 'web' ? 1 : undefined}
+              maxLength={MESSAGE_MAX_LENGTH}
+              placeholder={t('chat.placeholder')}
+              placeholderTextColor={theme.textSecondary}
+              accessibilityLabel={t('chat.placeholder')}
+              // On the web, Enter sends and Shift+Enter starts a new line.
+              onKeyPress={(event) => {
+                if (Platform.OS !== 'web') return;
+                const { key, shiftKey } = event.nativeEvent as { key: string; shiftKey?: boolean };
+                if (key === 'Enter' && !shiftKey) {
+                  event.preventDefault();
+                  void send();
+                }
+              }}
+              style={[
+                styles.input,
+                { color: theme.text, backgroundColor: fx.chat.input.background, borderColor: fx.chat.input.border },
+              ]}
+            />
+            <Pressable
+              role="button"
+              aria-label={t('chat.send')}
+              disabled={!draft.trim()}
+              onPress={() => void send()}
+              style={({ pressed }) => [
+                styles.send,
+                { backgroundImage: fx.create.background, boxShadow: fx.chat.sendGlow },
+                !draft.trim() && styles.disabled,
+                pressed && styles.pressed,
+              ]}>
+              <Icon name={ICONS.send} color={fx.create.icon} size={20} />
+            </Pressable>
+          </View>
+        </View>
+      </View>
+
+      <Dialog visible={rulesOpen} title={t('settings.rules')} closeLabel={t('common.done')} onClose={() => setRulesOpen(false)}>
+        <CommunityRules />
+      </Dialog>
+    </KeyboardAvoidingView>
+  );
+}
+
+/** A message's time: just the hour and minute today, with the date before that. */
+function formatTime(value: string, now: Date, locale: string): string {
+  const date = new Date(timeOf(value));
+  const today = date.toDateString() === now.toDateString();
+  return new Intl.DateTimeFormat(
+    locale,
+    today ? { hour: 'numeric', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' },
+  ).format(date);
+}
+
+function HobbyPicture({ category }: { category: CategorySlug | null }) {
+  const fx = useEffects();
+  const picture = category ? HOBBY_IMAGES[category] : undefined;
+  if (picture) return <Image source={picture} style={styles.picture} contentFit="contain" />;
+  return (
+    <View aria-hidden style={[styles.picture, styles.pictureFallback, { backgroundColor: `${fx.card.icon}14` }]}>
+      <Icon name={ICONS.hobby} color={fx.card.icon} size={22} />
+    </View>
+  );
+}
+
+/** The bot's greeting that opens every chat, with the community rules behind its link. */
+function BotGreeting({ time, onRules }: { time: string; onRules: () => void }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const fx = useEffects();
+  return (
+    <View role="listitem" style={[styles.item, styles.theirs]}>
+      <View style={styles.meta}>
+        <ThemedText style={[styles.name, { color: theme.brandPink }]}>{t('chat.botName')}</ThemedText>
+        <View style={[styles.botLabel, { borderColor: `${theme.brandPink}66` }]}>
+          <ThemedText style={[styles.botLabelText, { color: theme.brandPink }]}>{t('chat.botLabel')}</ThemedText>
+        </View>
+        <ThemedText style={[styles.time, { color: fx.chat.time }]}>{time}</ThemedText>
+      </View>
+      <View style={[styles.bubble, styles.theirsBubble, { backgroundColor: fx.chat.bot.background, borderColor: fx.chat.bot.border }]}>
+        <ThemedText style={styles.body}>
+          {`${t('chat.botHello')} `}
+          <ThemedText role="link" onPress={onRules} style={[styles.body, styles.link, { color: theme.picked }]}>
+            {t('chat.rules')}
+          </ThemedText>
+        </ThemedText>
+      </View>
+    </View>
+  );
+}
+
+type MessageBubbleProps = {
+  message: ChatMessage;
+  mine: boolean;
+  /** Shown over the bubbles of others. */
+  name: string | null;
+  nameColor: string;
+  time: string;
+  /** The ticks on your own messages. */
+  status: MessageStatus | null;
+};
+
+function MessageBubble({ message, mine, name, nameColor, time, status }: MessageBubbleProps) {
+  const { t } = useTranslation();
+  const fx = useEffects();
+  const statusLabels = {
+    [MessageStatus.Sending]: t('chat.sending'),
+    [MessageStatus.Delivered]: t('chat.delivered'),
+    [MessageStatus.Read]: t('chat.read'),
+  };
+
+  return (
+    <View role="listitem" style={[styles.item, mine ? styles.mine : styles.theirs, status === MessageStatus.Sending && styles.sending]}>
+      <View style={styles.meta}>
+        {name ? <ThemedText style={[styles.name, { color: nameColor }]}>{name}</ThemedText> : null}
+        {time ? <ThemedText style={[styles.time, { color: fx.chat.time }]}>{time}</ThemedText> : null}
+      </View>
+      <View
+        style={[
+          styles.bubble,
+          mine
+            ? [styles.mineBubble, { backgroundImage: fx.chat.mine }]
+            : [styles.theirsBubble, { backgroundColor: fx.chat.other.background, borderColor: fx.chat.other.border }],
+        ]}>
+        <ThemedText style={[styles.body, styles.bodyText, mine && { color: fx.chat.mineText }]}>{message.body}</ThemedText>
+        {status && status !== MessageStatus.Sending ? (
+          <View role="img" aria-label={statusLabels[status]} style={styles.ticks}>
+            <Icon
+              name={ICONS.ticks}
+              color={status === MessageStatus.Read ? fx.chat.read : fx.chat.delivered}
+              size={16}
+            />
+          </View>
+        ) : null}
+      </View>
+      {message.hidden ? (
+        <ThemedText themeColor="danger" style={styles.hiddenNote}>
+          {message.hiddenReason ? t('chat.hiddenWithReason', { reason: message.hiddenReason }) : t('chat.hidden')}
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
+function Message({ text, children }: { text: string; children?: ReactNode }) {
+  return (
+    <View style={styles.message}>
+      <ThemedText themeColor="textSecondary" style={styles.center}>
+        {text}
+      </ThemedText>
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  column: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+  },
+  header: {
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  picture: {
+    width: 40,
+    height: 40,
+  },
+  pictureFallback: {
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerText: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  title: {
+    fontSize: 17,
+    lineHeight: 22,
+    fontWeight: 800,
+  },
+  subtitle: {
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  stripRow: {
+    paddingTop: 10,
+  },
+  strip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  stripText: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  scroll: {
+    flex: 1,
+  },
+  messages: {
+    flexGrow: 1,
+    justifyContent: 'flex-end',
+    paddingVertical: 14,
+  },
+  list: {
+    gap: Spacing.two,
+  },
+  system: {
+    alignSelf: 'center',
+    maxWidth: 320,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+  },
+  systemText: {
+    fontSize: 12,
+    lineHeight: 16,
+    textAlign: 'center',
+  },
+  item: {
+    maxWidth: 300,
+    gap: 3,
+  },
+  mine: {
+    alignSelf: 'flex-end',
+  },
+  theirs: {
+    alignSelf: 'flex-start',
+  },
+  sending: {
+    opacity: 0.6,
+  },
+  meta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingHorizontal: 10,
+  },
+  name: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: 800,
+  },
+  time: {
+    marginLeft: 'auto',
+    fontSize: 11,
+    lineHeight: 14,
+  },
+  botLabel: {
+    paddingHorizontal: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  botLabelText: {
+    fontSize: 10,
+    lineHeight: 14,
+    fontWeight: 800,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
+  bubble: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+    justifyContent: 'flex-end',
+    columnGap: Spacing.two,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  mineBubble: {
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    borderBottomLeftRadius: 18,
+    borderBottomRightRadius: 6,
+  },
+  theirsBubble: {
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    borderBottomLeftRadius: 6,
+    borderBottomRightRadius: 18,
+  },
+  body: {
+    fontSize: 15,
+    lineHeight: 21,
+  },
+  bodyText: {
+    flexShrink: 1,
+  },
+  link: {
+    fontWeight: 700,
+    textDecorationLine: 'underline',
+  },
+  ticks: {
+    marginRight: -4,
+    marginBottom: 1,
+  },
+  hiddenNote: {
+    paddingHorizontal: 10,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  composer: {
+    paddingTop: 10,
+    borderTopWidth: 1,
+  },
+  composerColumn: {
+    gap: Spacing.one,
+  },
+  composerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 10,
+  },
+  input: {
+    flex: 1,
+    minHeight: 48,
+    maxHeight: 140,
+    paddingVertical: 13,
+    paddingHorizontal: Spacing.three,
+    borderRadius: 24,
+    borderWidth: 1,
+    fontFamily: Fonts.sans,
+    fontSize: 15,
+    lineHeight: 20,
+  },
+  send: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  disabled: {
+    opacity: 0.5,
+  },
+  message: {
+    alignItems: 'center',
+    gap: Spacing.three,
+    paddingTop: Spacing.five,
+    paddingHorizontal: Spacing.three,
+  },
+  center: {
+    textAlign: 'center',
+  },
+  loading: {
+    marginTop: Spacing.five,
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+});

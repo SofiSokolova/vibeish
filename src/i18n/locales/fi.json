@@ -11,7 +11,8 @@
     "close": "Sulje"
   },
   "menu": {
-    "title": "Valikko"
+    "title": "Valikko",
+    "meetupsWithNew": "Omat tapaamiset, uusia viestejä: {{number}}"
   },
   "feed": {
     "title": "Syöte",
@@ -76,7 +77,10 @@
     "mineEmpty": "Täällä näkyvät tapaamiset, jotka luot.",
     "requestsEmpty": "Täällä näkyvät tapaamiset, joihin pyydät päästä mukaan.",
     "loadError": "Tapaamisia ei voitu ladata. Tarkista internetyhteys ja yritä uudelleen.",
-    "requestsWithNew": "Pyynnöt, uusia: {{number}}"
+    "requestsWithNew": "Pyynnöt, uusia: {{number}}",
+    "chat": "Chat",
+    "openChat": "Avaa chat",
+    "chatWithNew": "Chat, uusia viestejä: {{number}}"
   },
   "requests": {
     "title": "Pyynnöt",
@@ -97,7 +101,9 @@
       "gone": "Pyyntöön on jo vastattu tai se on peruttu."
     },
     "loadError": "Pyyntöjä ei voitu ladata. Tarkista internetyhteys ja yritä uudelleen.",
-    "missing": "Tapaamista ei löytynyt."
+    "missing": "Tapaamista ei löytynyt.",
+    "chat": "Ryhmän chat",
+    "chatWithNew": "Ryhmän chat, uusia viestejä: {{number}}"
   },
   "meetup": {
     "title": "Tapaaminen",
@@ -109,6 +115,25 @@
     "paidPrice": "{{price}} / henkilö",
     "respond": "VIBE · pyydä päästä mukaan",
     "withdrawn": "Pyyntö on peruttu"
+  },
+  "chat": {
+    "title": "Chat",
+    "members": "Chatissa: {{number}}",
+    "messages": "Viestit",
+    "opened": "Chat on auki: täällä ovat järjestäjä, kaikki tapaamiseen kutsutut ja botti {{bot}}.",
+    "botName": "Vibi",
+    "botLabel": "botti",
+    "botHello": "Hei kaikki! Tutustukaa ja sopikaa yksityiskohdista, älkää ujostelko. Ei töykeyttä eikä roskapostia: tekoäly tarkistaa viestit.",
+    "rules": "Säännöt",
+    "placeholder": "Viesti",
+    "send": "Lähetä",
+    "sending": "Lähetetään",
+    "delivered": "Toimitettu",
+    "read": "Luettu",
+    "hidden": "Moderointi piilotti viestin",
+    "hiddenWithReason": "Moderointi piilotti viestin: {{reason}}",
+    "notYet": "Chat avautuu, kun järjestäjä kutsuu ensimmäisen ihmisen.",
+    "loadError": "Chattia ei voitu ladata. Tarkista internetyhteys ja yritä uudelleen."
   },
   "create": {
     "title": "Uusi tapaaminen",

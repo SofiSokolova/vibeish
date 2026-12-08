@@ -23,6 +23,7 @@ import { ICONS } from '@/constants/icons';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useEffects, useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
+import { loadUnreadCounts } from '@/lib/chat';
 import { setThemePreference, ThemePreference } from '@/lib/theme-preference';
 
 const MENU_WIDTH = 300;
@@ -62,6 +63,19 @@ export function SideMenu({ visible, onClose }: SideMenuProps) {
   // 0 when closed and 1 when open; drag follows a finger pulling the menu to the left.
   const progress = useSharedValue(0);
   const drag = useSharedValue(0);
+  // Unread chat messages across the person's meetups, counted each time the menu opens.
+  const [unread, setUnread] = useState(0);
+
+  useEffect(() => {
+    if (!visible) return;
+    let current = true;
+    void loadUnreadCounts().then((counts) => {
+      if (current && counts) setUnread([...counts.values()].reduce((sum, count) => sum + count, 0));
+    });
+    return () => {
+      current = false;
+    };
+  }, [visible]);
 
   useEffect(() => {
     if (visible) {
@@ -142,6 +156,8 @@ export function SideMenu({ visible, onClose }: SideMenuProps) {
               <MenuLink
                 icon={ICONS.meetups}
                 label={t('meetups.mine')}
+                accessibleLabel={unread > 0 ? t('menu.meetupsWithNew', { number: unread }) : undefined}
+                badge={unread}
                 color={theme.brandPink}
                 onPress={() => open('/meetups')}
               />
@@ -155,18 +171,36 @@ export function SideMenu({ visible, onClose }: SideMenuProps) {
   );
 }
 
+type MenuLinkProps = {
+  icon: IconName;
+  label: string;
+  /** What screen readers say instead of the label, such as how many messages are new. */
+  accessibleLabel?: string;
+  /** New things there: a badge, and the row lit in its color. Nothing shows for 0. */
+  badge?: number;
+  color: string;
+  onPress: () => void;
+};
+
 /** A place the menu leads to, with its icon on a tile in its own color. */
-function MenuLink({ icon, label, color, onPress }: { icon: IconName; label: string; color: string; onPress: () => void }) {
+function MenuLink({ icon, label, accessibleLabel, badge = 0, color, onPress }: MenuLinkProps) {
+  const theme = useTheme();
   return (
     <Pressable
       role="link"
-      aria-label={label}
+      aria-label={accessibleLabel ?? label}
       onPress={onPress}
-      style={({ pressed }) => [styles.link, pressed && { backgroundColor: `${color}14` }]}>
+      style={({ pressed }) => [styles.link, (pressed || badge > 0) && { backgroundColor: `${color}14` }]}>
       <View style={[styles.linkIcon, { backgroundColor: `${color}26` }]}>
         <Icon name={icon} color={color} size={22} />
       </View>
       <ThemedText style={styles.linkLabel}>{label}</ThemedText>
+      {badge > 0 ? (
+        // The page's own background reads well on the pink in both themes.
+        <View style={[styles.badge, { backgroundColor: color }]}>
+          <ThemedText style={[styles.badgeText, { color: theme.background }]}>{badge}</ThemedText>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -280,6 +314,19 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  badge: {
+    minWidth: 22,
+    height: 22,
+    paddingHorizontal: 7,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: 800,
   },
   linkLabel: {
     flex: 1,

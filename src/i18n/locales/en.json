@@ -11,7 +11,8 @@
     "close": "Close"
   },
   "menu": {
-    "title": "Menu"
+    "title": "Menu",
+    "meetupsWithNew": "My meetups, new messages: {{number}}"
   },
   "feed": {
     "title": "Feed",
@@ -76,7 +77,10 @@
     "mineEmpty": "Meetups you create will show up here.",
     "requestsEmpty": "Meetups you ask to join will show up here.",
     "loadError": "Couldn't load your meetups. Check your internet connection and try again.",
-    "requestsWithNew": "Requests, new: {{number}}"
+    "requestsWithNew": "Requests, new: {{number}}",
+    "chat": "Chat",
+    "openChat": "Open chat",
+    "chatWithNew": "Chat, new messages: {{number}}"
   },
   "requests": {
     "title": "Requests",
@@ -97,7 +101,9 @@
       "gone": "This request was already answered or withdrawn."
     },
     "loadError": "Couldn't load the requests. Check your internet connection and try again.",
-    "missing": "Meetup not found."
+    "missing": "Meetup not found.",
+    "chat": "Group chat",
+    "chatWithNew": "Group chat, new messages: {{number}}"
   },
   "meetup": {
     "title": "Meetup",
@@ -109,6 +115,25 @@
     "paidPrice": "{{price}} per person",
     "respond": "VIBE · ask to join",
     "withdrawn": "Request withdrawn"
+  },
+  "chat": {
+    "title": "Chat",
+    "members": "In the chat: {{number}}",
+    "messages": "Messages",
+    "opened": "The chat is open: the organizer, everyone invited to the meetup and the bot {{bot}} are here.",
+    "botName": "Vibi",
+    "botLabel": "bot",
+    "botHello": "Hi everyone! Get to know each other and sort out the details, don't be shy. No rudeness or spam: an AI checks the messages.",
+    "rules": "Rules",
+    "placeholder": "Message",
+    "send": "Send",
+    "sending": "Sending",
+    "delivered": "Delivered",
+    "read": "Read",
+    "hidden": "Hidden by moderation",
+    "hiddenWithReason": "Hidden by moderation: {{reason}}",
+    "notYet": "The chat opens once the organizer invites the first person.",
+    "loadError": "Couldn't load the chat. Check your internet connection and try again."
   },
   "create": {
     "title": "New meetup",

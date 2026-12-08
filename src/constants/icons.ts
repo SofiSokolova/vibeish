@@ -40,4 +40,10 @@ export const ICONS = {
   // The feed's side menu.
   menu: { ios: 'line.3.horizontal', android: 'menu', web: 'menu' },
   signOut: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout', web: 'logout' },
+  // The chat.
+  chat: { ios: 'bubble.left.and.bubble.right', android: 'forum', web: 'forum' },
+  info: { ios: 'info.circle', android: 'info', web: 'info' },
+  send: { ios: 'paperplane.fill', android: 'send', web: 'send' },
+  /** Two ticks on a message of your own: delivered, or read once they light up. */
+  ticks: { ios: 'checkmark.circle', android: 'done_all', web: 'done_all' },
 } satisfies Record<string, IconName>;

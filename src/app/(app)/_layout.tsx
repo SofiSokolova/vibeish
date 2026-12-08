@@ -12,6 +12,7 @@ export default function AppLayout() {
       <Stack.Screen name="meetups" />
       <Stack.Screen name="meetups/[id]" />
       <Stack.Screen name="meetups/[id]/requests" />
+      <Stack.Screen name="meetups/[id]/chat" />
       <Stack.Screen name="profile" />
       <Stack.Screen name="settings" />
       <Stack.Screen name="create" options={{ presentation: 'modal' }} />
