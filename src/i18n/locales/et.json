@@ -34,10 +34,19 @@
     "nahLabel": "Nah: jäta vahele",
     "vibeLabel": "Vibe: soovin liituda",
     "sent": "Soov saadetud",
+    "sentNote": "Soov saadetud, {{name}} näeb sinu sõnumit.",
     "empty": "Siin rohkem kohtumisi praegu pole. Vaata hiljem uuesti või loo oma.",
     "emptyFiltered": "Nendeks päevadeks kohtumisi veel pole. Proovi teist filtrit.",
     "createOwn": "Loo kohtumine",
     "dayTimeTbd": "{{day}} · aja lepime kokku vestluses"
+  },
+  "note": {
+    "title": "Sõnum soovi juurde",
+    "label": "Sõnum",
+    "placeholder": "Tere! Mängin paar korda kuus ja võin varem tulla.",
+    "hint": "{{name}} näeb sinu sõnumit ja profiili.",
+    "send": "Saada soov",
+    "closed": "Sellele kohtumisele ei saa enam soovi saata: kohad on täis või see on suletud."
   },
   "meetups": {
     "title": "Kohtumised",
@@ -89,6 +98,17 @@
     },
     "loadError": "Soove ei õnnestunud laadida. Kontrolli internetiühendust ja proovi uuesti.",
     "missing": "Kohtumist ei leitud."
+  },
+  "meetup": {
+    "title": "Kohtumine",
+    "about": "Kohtumisest",
+    "organizer": "Korraldab {{name}}",
+    "timeInChat": "Aja lepime kokku vestluses",
+    "spotsLeft": "Vabu kohti: {{left}}",
+    "splitPrice": "≈ {{price}} inimese kohta",
+    "paidPrice": "{{price}} inimese kohta",
+    "respond": "VIBE · soovin liituda",
+    "withdrawn": "Soov on tagasi võetud"
   },
   "create": {
     "title": "Uus kohtumine",
@@ -146,6 +166,8 @@
     "confirm": "Kinnita",
     "sentTitle": "Kohtumine on ülevaatusel",
     "sentBody": "Vaatame selle üle ja näitame siis voos.",
+    "liveTitle": "Kohtumine on avaldatud",
+    "liveBody": "See on juba voos ja soovid ilmuvad jaotisesse „Minu kohtumised“.",
     "ok": "Selge",
     "errors": {
       "hobby": "Vali hobi.",

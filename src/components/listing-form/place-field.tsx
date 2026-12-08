@@ -6,6 +6,7 @@ import { Chip } from '@/components/chip';
 import { Dialog } from '@/components/dialog';
 import { FieldError } from '@/components/form-controls';
 import { Icon } from '@/components/icon';
+import { LocationBlock } from '@/components/location-block';
 import { ThemedText } from '@/components/themed-text';
 import { CITIES, type CitySlug } from '@/constants/cities';
 import { ICONS } from '@/constants/icons';
@@ -35,41 +36,20 @@ type PlaceFieldProps = {
  */
 export function PlaceField({ value, defaultCity, onChange, error }: PlaceFieldProps) {
   const { t } = useTranslation();
-  const theme = useTheme();
   const [open, setOpen] = useState(false);
   const cityName = value ? t(`city.${value.city}`) : '';
 
   return (
     <View style={styles.field}>
       <ThemedText type="smallBold">{t('create.where')}</ThemedText>
-      <View
-        style={[
-          styles.block,
-          { borderColor: error ? theme.danger : `${theme.picked}55`, backgroundColor: theme.backgroundElement },
-        ]}>
-        <Pressable
-          role="button"
-          aria-label={value ? t('create.placeLabel', { place: `${value.name}, ${cityName}` }) : t('create.choosePlace')}
-          onPress={() => setOpen(true)}
-          style={({ pressed }) => [styles.address, pressed && styles.pressed]}>
-          {value ? (
-            <>
-              <View style={styles.nameRow}>
-                <Icon name={ICONS.place} color={theme.picked} size={18} />
-                <ThemedText numberOfLines={2} style={[styles.name, { color: theme.picked }]}>
-                  {value.name}
-                </ThemedText>
-              </View>
-              <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-                {[value.address, cityName].filter(Boolean).join(', ')}
-              </ThemedText>
-            </>
-          ) : (
-            <ThemedText style={[styles.name, { color: theme.picked }]}>{t('create.choosePlace')}</ThemedText>
-          )}
-        </Pressable>
-        <MapSketch known={value !== null} />
-      </View>
+      <LocationBlock
+        name={value?.name ?? null}
+        details={value ? [value.address, cityName].filter(Boolean).join(', ') : undefined}
+        label={value ? t('create.placeLabel', { place: `${value.name}, ${cityName}` }) : t('create.choosePlace')}
+        chooseLabel={t('create.choosePlace')}
+        error={Boolean(error)}
+        onPress={() => setOpen(true)}
+      />
       <FieldError error={error} />
       {/* Mounted only while open, so the search starts afresh each time. */}
       {open ? (
@@ -81,23 +61,6 @@ export function PlaceField({ value, defaultCity, onChange, error }: PlaceFieldPr
           }}
         />
       ) : null}
-    </View>
-  );
-}
-
-/**
- * A drawing that stands in for the map until the app shows real maps: streets and a pin, or
- * a question mark while no place is picked.
- */
-function MapSketch({ known }: { known: boolean }) {
-  const theme = useTheme();
-  return (
-    <View aria-hidden style={[styles.map, { borderLeftColor: `${theme.picked}33`, backgroundColor: theme.backgroundSelected }]}>
-      <View style={[styles.street, styles.streetAcross, { backgroundColor: theme.border }]} />
-      <View style={[styles.street, styles.streetDown, { backgroundColor: theme.border }]} />
-      <View style={[styles.pin, { borderColor: known ? theme.accent : theme.textSecondary, backgroundColor: theme.background }]}>
-        {known ? null : <ThemedText style={[styles.question, { color: theme.textSecondary }]}>?</ThemedText>}
-      </View>
     </View>
   );
 }
@@ -227,66 +190,6 @@ function SearchResults({ typedEnough, searching, failed, places, onPick }: Searc
 const styles = StyleSheet.create({
   field: {
     gap: Spacing.two,
-  },
-  block: {
-    flexDirection: 'row',
-    minHeight: 112,
-    overflow: 'hidden',
-    borderRadius: 18,
-    borderWidth: 1,
-  },
-  address: {
-    flex: 55,
-    justifyContent: 'center',
-    gap: Spacing.one,
-    paddingVertical: Spacing.three,
-    paddingHorizontal: 14,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  name: {
-    flexShrink: 1,
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: 800,
-  },
-  map: {
-    flex: 45,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderLeftWidth: 1,
-  },
-  street: {
-    position: 'absolute',
-  },
-  streetAcross: {
-    left: 0,
-    right: 0,
-    top: '68%',
-    height: 5,
-    transform: [{ rotate: '-6deg' }],
-  },
-  streetDown: {
-    top: 0,
-    bottom: 0,
-    left: '28%',
-    width: 5,
-  },
-  pin: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  question: {
-    fontSize: 11,
-    lineHeight: 14,
-    fontWeight: 800,
   },
   cities: {
     flexDirection: 'row',

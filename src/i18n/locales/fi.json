@@ -34,10 +34,19 @@
     "nahLabel": "Nah: ohita",
     "vibeLabel": "Vibe: pyydä päästä mukaan",
     "sent": "Pyyntö lähetetty",
+    "sentNote": "Pyyntö lähetetty, {{name}} näkee viestisi.",
     "empty": "Täällä ei ole juuri nyt enempää tapaamisia. Katso myöhemmin uudelleen tai luo oma.",
     "emptyFiltered": "Näille päiville ei ole vielä tapaamisia. Kokeile toista suodatinta.",
     "createOwn": "Luo tapaaminen",
     "dayTimeTbd": "{{day}} · aika sovitaan chatissa"
+  },
+  "note": {
+    "title": "Viesti pyynnön mukana",
+    "label": "Viesti",
+    "placeholder": "Hei! Pelaan pari kertaa kuussa ja voin tulla aikaisemmin.",
+    "hint": "{{name}} näkee viestisi ja profiilisi.",
+    "send": "Lähetä pyyntö",
+    "closed": "Tähän tapaamiseen ei voi enää pyytää mukaan: paikat ovat täynnä tai se on suljettu."
   },
   "meetups": {
     "title": "Tapaamiset",
@@ -89,6 +98,17 @@
     },
     "loadError": "Pyyntöjä ei voitu ladata. Tarkista internetyhteys ja yritä uudelleen.",
     "missing": "Tapaamista ei löytynyt."
+  },
+  "meetup": {
+    "title": "Tapaaminen",
+    "about": "Tapaamisesta",
+    "organizer": "Järjestäjä: {{name}}",
+    "timeInChat": "Aika sovitaan chatissa",
+    "spotsLeft": "Vapaita paikkoja: {{left}}",
+    "splitPrice": "≈ {{price}} / henkilö",
+    "paidPrice": "{{price}} / henkilö",
+    "respond": "VIBE · pyydä päästä mukaan",
+    "withdrawn": "Pyyntö on peruttu"
   },
   "create": {
     "title": "Uusi tapaaminen",
@@ -146,6 +166,8 @@
     "confirm": "Vahvista",
     "sentTitle": "Tapaaminen on tarkistettavana",
     "sentBody": "Tarkistamme sen ja näytämme sen sitten syötteessä.",
+    "liveTitle": "Tapaaminen on julkaistu",
+    "liveBody": "Se näkyy jo syötteessä, ja pyynnöt tulevat kohtaan ”Omat tapaamiset”.",
     "ok": "Selvä",
     "errors": {
       "hobby": "Valitse harrastus.",

@@ -1,5 +1,7 @@
 import { CATEGORIES, type CategorySlug } from '@/constants/categories';
-import { SKILL_LEVELS, type SkillLevel } from '@/constants/skill-levels';
+import { CITIES } from '@/constants/cities';
+import { toSkillLevel, type SkillLevel } from '@/constants/skill-levels';
+import { CostType, type FeedItem } from '@/lib/feed';
 import { supabase } from '@/lib/supabase';
 
 /** A meetup's own status (`listings.status`). */
@@ -243,10 +245,6 @@ export type MeetupRequests = {
   waiting: Applicant[];
 };
 
-function skillLevel(value: number | null | undefined): SkillLevel | null {
-  return SKILL_LEVELS.find((level) => level.value === value)?.value ?? null;
-}
-
 /** What loadMeetupRequests() gives when the person has no such meetup. */
 export const MISSING_MEETUP = 'missing';
 
@@ -288,7 +286,7 @@ export async function loadMeetupRequests(
           pending.map((request) => request.applicant.id),
         );
       if (interests.error) return null;
-      for (const row of interests.data) levels.set(row.user_id, skillLevel(row.skill_level));
+      for (const row of interests.data) levels.set(row.user_id, toSkillLevel(row.skill_level));
     }
 
     return {
@@ -329,5 +327,76 @@ export async function answerRequest(requestId: string, invite: boolean): Promise
     return error;
   } catch (error) {
     return { message: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** A meetup as its own screen shows it. */
+export type MeetupDetails = FeedItem & {
+  /** The languages spoken at the meetup, as codes. */
+  languages: string[];
+  /** The person's own meetup, which they cannot ask to join. */
+  own: boolean;
+  cancelled: boolean;
+  /** Where the person's request to join stands, or null before they ask. */
+  request: ApplicationStatus | null;
+};
+
+/**
+ * One meetup with its author and the person's request to join it, for the meetup's own
+ * screen. MISSING_MEETUP when the person cannot see it, null when it could not be loaded.
+ */
+export async function loadMeetup(userId: string, id: string): Promise<MeetupDetails | typeof MISSING_MEETUP | null> {
+  try {
+    const { data, error } = await supabase
+      .from('listings')
+      .select(
+        'id, author_id, category, skill_level, title, description, starts_at, time_tbd, city, place_name, group_max, already_going, accepted_count, cost_type, cost_eur, languages, status, author:profiles!listings_author_id_fkey(display_name, avatar_path)',
+      )
+      .eq('id', id)
+      .maybeSingle();
+    if (error) return null;
+    if (!data?.author) return MISSING_MEETUP;
+    const category = categorySlug(data.category);
+    const city = CITIES.find((item) => item.slug === data.city)?.slug;
+    const costType = Object.values(CostType).find((type) => type === data.cost_type);
+    if (!category || !city || !costType) return MISSING_MEETUP;
+
+    const [interest, request] = await Promise.all([
+      supabase
+        .from('user_interests')
+        .select('skill_level')
+        .eq('user_id', data.author_id)
+        .eq('category', data.category)
+        .maybeSingle(),
+      supabase.from('applications').select('status').eq('listing_id', id).eq('applicant_id', userId).maybeSingle(),
+    ]);
+    if (interest.error || request.error) return null;
+
+    return {
+      id: data.id,
+      category,
+      forLevel: toSkillLevel(data.skill_level),
+      title: data.title,
+      description: data.description,
+      startsAt: new Date(data.starts_at),
+      timeTbd: data.time_tbd,
+      city,
+      placeName: data.place_name,
+      groupMax: data.group_max,
+      spotsLeft: Math.max(0, data.group_max - data.already_going - data.accepted_count),
+      costType,
+      costEur: data.cost_eur,
+      author: {
+        name: data.author.display_name,
+        avatarPath: data.author.avatar_path,
+        level: toSkillLevel(interest.data?.skill_level),
+      },
+      languages: data.languages,
+      own: data.author_id === userId,
+      cancelled: data.status === ListingStatus.Cancelled,
+      request: Object.values(ApplicationStatus).find((status) => status === request.data?.status) ?? null,
+    };
+  } catch {
+    return null;
   }
 }

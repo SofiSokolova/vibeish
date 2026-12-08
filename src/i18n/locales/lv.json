@@ -34,10 +34,19 @@
     "nahLabel": "Nah: izlaist",
     "vibeLabel": "Vibe: pieteikties",
     "sent": "Pieteikums nosūtīts",
+    "sentNote": "Pieteikums nosūtīts, {{name}} redzēs tavu piezīmi.",
     "empty": "Šeit pagaidām vairāk tikšanos nav. Ieskaties vēlāk vai izveido savu.",
     "emptyFiltered": "Šīm dienām tikšanos vēl nav. Izmēģini citu filtru.",
     "createOwn": "Izveidot tikšanos",
     "dayTimeTbd": "{{day}} · laiku norunāsim čatā"
+  },
+  "note": {
+    "title": "Piezīme pieteikumam",
+    "label": "Piezīme",
+    "placeholder": "Sveiki! Spēlēju pāris reizes mēnesī, varu atnākt agrāk.",
+    "hint": "{{name}} redzēs tavu piezīmi un profilu.",
+    "send": "Nosūtīt pieteikumu",
+    "closed": "Uz šo tikšanos vairs nevar pieteikties: vietu nav vai tā ir slēgta."
   },
   "meetups": {
     "title": "Tikšanās",
@@ -89,6 +98,17 @@
     },
     "loadError": "Neizdevās ielādēt pieteikumus. Pārbaudi interneta savienojumu un mēģini vēlreiz.",
     "missing": "Tikšanās nav atrasta."
+  },
+  "meetup": {
+    "title": "Tikšanās",
+    "about": "Par tikšanos",
+    "organizer": "Rīko {{name}}",
+    "timeInChat": "Laiku norunāsim čatā",
+    "spotsLeft": "Brīvas vietas: {{left}}",
+    "splitPrice": "≈ {{price}} no cilvēka",
+    "paidPrice": "{{price}} no cilvēka",
+    "respond": "VIBE · pieteikties",
+    "withdrawn": "Pieteikums ir atsaukts"
   },
   "create": {
     "title": "Jauna tikšanās",
@@ -146,6 +166,8 @@
     "confirm": "Apstiprināt",
     "sentTitle": "Tikšanās tiek pārbaudīta",
     "sentBody": "Mēs to pārbaudīsim un tad parādīsim plūsmā.",
+    "liveTitle": "Tikšanās ir publicēta",
+    "liveBody": "Tā jau ir plūsmā, un pieteikumi parādīsies sadaļā „Manas tikšanās”.",
     "ok": "Labi",
     "errors": {
       "hobby": "Izvēlies hobiju.",

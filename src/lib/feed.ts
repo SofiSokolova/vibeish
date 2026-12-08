@@ -1,6 +1,10 @@
-import type { CategorySlug } from '@/constants/categories';
-import type { CitySlug } from '@/constants/cities';
-import type { SkillLevel } from '@/constants/skill-levels';
+import { useSyncExternalStore } from 'react';
+
+import { CATEGORIES, type CategorySlug } from '@/constants/categories';
+import { CITIES, type CitySlug } from '@/constants/cities';
+import { toSkillLevel, type SkillLevel } from '@/constants/skill-levels';
+import { isNetworkFailure } from '@/lib/auth-errors';
+import { supabase } from '@/lib/supabase';
 
 /** What taking part costs: nothing, chipping in, or a price. The values are `listings.cost_type`. */
 export const CostType = {
@@ -103,67 +107,131 @@ export function formatEuros(amount: number, locale: string): string {
   }
 }
 
-/** The next time it is this weekday (0 is Sunday) and time. */
-function nextTime(now: Date, weekday: number, hours: number, minutes: number): Date {
-  const date = atMidnight(now, (weekday - now.getDay() + 7) % 7);
-  date.setHours(hours, minutes);
-  if (date <= now) date.setDate(date.getDate() + 7);
-  return date;
+/** How far around the chosen city's center the feed looks for meetups. */
+const FEED_RADIUS_KM = 25;
+/** The most meetups the feed loads at once. */
+const FEED_LIMIT = 50;
+
+function toCostType(value: string): CostType | null {
+  return Object.values(CostType).find((type) => type === value) ?? null;
 }
 
 /**
- * The listings from the design, which development builds show until the feed loads real
- * ones. They stand in for what people write themselves, so they are not translated.
+ * The meetups around a city that the person can still ask to join, soonest first: approved,
+ * upcoming, with a free spot, not their own and not swiped before. Each comes with its
+ * author's name, photo and level in the hobby. Null when they could not be loaded.
  */
-export function sampleListings(now: Date): FeedItem[] {
-  return [
-    {
-      id: 'sample-table-tennis',
-      category: 'table_tennis',
-      forLevel: 1,
-      title: 'Теннис в субботу, нужен ещё один',
-      description: 'Играем пару часов, ракетки есть.',
-      startsAt: nextTime(now, 6, 18, 0),
-      timeTbd: false,
-      city: 'tallinn',
-      placeName: 'Kadriorg',
-      groupMax: 4,
-      spotsLeft: 1,
-      costType: CostType.Split,
-      costEur: 5,
-      author: { name: 'Марта', avatarPath: null, level: 2 },
-    },
-    {
-      id: 'sample-board-games',
-      category: 'board_games',
-      forLevel: null,
-      title: 'Настолки и пицца в пятницу',
-      description: 'Объясним правила, приходи с друзьями.',
-      startsAt: nextTime(now, 5, 19, 30),
-      timeTbd: false,
-      city: 'tallinn',
-      placeName: 'Telliskivi',
-      groupMax: 6,
-      spotsLeft: 2,
-      costType: CostType.Split,
-      costEur: 10,
-      author: { name: 'Артём', avatarPath: null, level: 1 },
-    },
-    {
-      id: 'sample-running',
-      category: 'running',
-      forLevel: 3,
-      title: 'Пробежка вдоль моря, 8 км',
-      description: 'Темп около 5:00 на километр, потом кофе.',
-      startsAt: nextTime(now, 0, 9, 0),
-      timeTbd: false,
-      city: 'tallinn',
-      placeName: 'Pirita',
-      groupMax: 8,
-      spotsLeft: 3,
-      costType: CostType.Free,
-      costEur: null,
-      author: { name: 'Лиис', avatarPath: null, level: 3 },
-    },
-  ];
+export async function loadFeed(city: CitySlug): Promise<FeedItem[] | null> {
+  const { center } = CITIES.find((item) => item.slug === city) ?? CITIES[0];
+  try {
+    const { data, error } = await supabase.rpc('feed_listings', {
+      p_lat: center.lat,
+      p_lng: center.lng,
+      p_radius_km: FEED_RADIUS_KM,
+      p_limit: FEED_LIMIT,
+    });
+    if (error) return null;
+    const authorIds = [...new Set(data.map((row) => row.author_id))];
+    if (authorIds.length === 0) return [];
+
+    const [authors, interests] = await Promise.all([
+      supabase.from('profiles').select('id, display_name, avatar_path').in('id', authorIds),
+      supabase.from('user_interests').select('user_id, category, skill_level').in('user_id', authorIds),
+    ]);
+    if (authors.error || interests.error) return null;
+    const profiles = new Map(authors.data.map((profile) => [profile.id, profile]));
+    const levels = new Map(interests.data.map((row) => [`${row.user_id}|${row.category}`, toSkillLevel(row.skill_level)]));
+
+    return data.flatMap((row): FeedItem[] => {
+      const category = CATEGORIES.find((item) => item.slug === row.category)?.slug;
+      const rowCity = CITIES.find((item) => item.slug === row.city)?.slug;
+      const costType = toCostType(row.cost_type);
+      const author = profiles.get(row.author_id);
+      // A hobby, city or cost this version of the app does not know, or an author it cannot see, leaves the meetup out.
+      if (!category || !rowCity || !costType || !author) return [];
+      return [
+        {
+          id: row.id,
+          category,
+          forLevel: toSkillLevel(row.skill_level),
+          title: row.title,
+          description: row.description,
+          startsAt: new Date(row.starts_at),
+          timeTbd: row.time_tbd,
+          city: rowCity,
+          placeName: row.place_name,
+          groupMax: row.group_max,
+          spotsLeft: row.spots_left,
+          costType,
+          costEur: row.cost_eur ?? null,
+          author: {
+            name: author.display_name,
+            avatarPath: author.avatar_path,
+            level: levels.get(`${row.author_id}|${row.category}`) ?? null,
+          },
+        },
+      ];
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** Why a swipe could not be saved. */
+export const SwipeError = {
+  /** The meetup no longer takes requests: it is full, closed or out of sight. */
+  Closed: 'closed',
+  Network: 'network',
+  Other: 'other',
+} as const;
+export type SwipeError = (typeof SwipeError)[keyof typeof SwipeError];
+
+/**
+ * Saves a swipe; going right also sends the request to join with its note, which may be
+ * empty. Returns what went wrong, or null when it worked.
+ */
+export async function saveSwipe(listingId: string, direction: SwipeDirection, note = ''): Promise<SwipeError | null> {
+  try {
+    const { error } = await supabase.rpc('swipe_listing', {
+      p_listing_id: listingId,
+      p_direction: direction,
+      p_note: note.trim(),
+    });
+    if (!error) return null;
+    // 23505: the request was sent before, say on another device, so it is there already.
+    if (error.code === '23505') return null;
+    // 42501: the access rules turn the request away.
+    if (error.code === '42501') return SwipeError.Closed;
+    return isNetworkFailure(error) ? SwipeError.Network : SwipeError.Other;
+  } catch {
+    return SwipeError.Network;
+  }
+}
+
+// The meetups swiped since the app started, for each person, so a card that leaves from its own
+// screen leaves the feed too. The database leaves them out of the next feed anyway.
+let swiped: ReadonlySet<string> = new Set();
+const swipeListeners = new Set<() => void>();
+
+const swipeKey = (userId: string, listingId: string) => `${userId}|${listingId}`;
+
+/** Remembers that a meetup left the person's feed, whether swiped there or on its own screen. */
+export function rememberSwipe(userId: string, listingId: string) {
+  swiped = new Set(swiped).add(swipeKey(userId, listingId));
+  swipeListeners.forEach((listener) => listener());
+}
+
+function subscribeToSwipes(listener: () => void) {
+  swipeListeners.add(listener);
+  return () => {
+    swipeListeners.delete(listener);
+  };
+}
+
+const readSwipes = () => swiped;
+
+/** Tells whether the person swiped a meetup since the app started. */
+export function useSwiped(userId: string): (listingId: string) => boolean {
+  const current = useSyncExternalStore(subscribeToSwipes, readSwipes, readSwipes);
+  return (listingId) => current.has(swipeKey(userId, listingId));
 }

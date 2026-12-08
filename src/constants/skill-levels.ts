@@ -16,6 +16,11 @@ export const SKILL_LEVELS = [
 
 export type SkillLevel = (typeof SKILL_LEVELS)[number]['value'];
 
+/** A level from the database, or null when there is none or it is not one the app knows. */
+export function toSkillLevel(value: number | null | undefined): SkillLevel | null {
+  return SKILL_LEVELS.find((level) => level.value === value)?.value ?? null;
+}
+
 export function skillLevelInfo(value: SkillLevel) {
   return SKILL_LEVELS.find((level) => level.value === value) ?? SKILL_LEVELS[0];
 }

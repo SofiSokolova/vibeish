@@ -142,6 +142,18 @@ export const Effects = {
         muted: { text: '#4A4466', background: '#14102B0A' },
       },
     },
+    /** The sheet for the note sent with a request to join, and its send button. */
+    note: {
+      sheet: '#FFFFFF',
+      border: '#6A2CFF33',
+      shadow: '0 -10px 40px #6A2CFF26',
+      backdrop: '#14102B66',
+      field: '#6A2CFF0A',
+      fieldBorder: '#6A2CFF55',
+      send: 'linear-gradient(135deg, #C8148F, #6A2CFF)',
+      sendText: '#FFFFFF',
+      sendShadow: '0 10px 24px #6A2CFF40',
+    },
   },
   dark: {
     screenGlow: 'radial-gradient(ellipse 90% 50% at 50% 0%, #2A0B4A 0%, #07060F 70%)',
@@ -195,6 +207,17 @@ export const Effects = {
         neutral: { text: '#CFC6EF', background: '#EFEAFF1A' },
         muted: { text: '#A99FD6', background: '#EFEAFF14' },
       },
+    },
+    note: {
+      sheet: '#0D0B1D',
+      border: '#3DFF9A88',
+      shadow: '0 -10px 40px #3DFF9A33',
+      backdrop: '#04030ACC',
+      field: '#3DFF9A0D',
+      fieldBorder: '#3DFF9A',
+      send: 'linear-gradient(#3DFF9A, #3DFF9A)',
+      sendText: '#07060F',
+      sendShadow: '0 0 24px #3DFF9A66',
     },
   },
 } as const;

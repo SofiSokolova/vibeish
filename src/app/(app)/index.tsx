@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -10,15 +10,26 @@ import { FeedBottomBar } from '@/components/feed-bottom-bar';
 import { FeedFilters } from '@/components/feed-filters';
 import { Icon, type IconName } from '@/components/icon';
 import { Logo } from '@/components/logo';
+import { RequestNoteSheet } from '@/components/request-note-sheet';
 import { RoundButton } from '@/components/round-button';
 import { SideMenu } from '@/components/side-menu';
-import { SentStatus, SwipeDeck } from '@/components/swipe-deck';
+import { SentStatus, SwipeDeck, type SentRequest, type SwipeDeckHandle } from '@/components/swipe-deck';
 import { ThemedText } from '@/components/themed-text';
 import { CITIES, type CitySlug } from '@/constants/cities';
 import { ICONS } from '@/constants/icons';
 import { Spacing } from '@/constants/theme';
 import { useEffects, useTheme } from '@/hooks/use-theme';
-import { matchesDate, sampleListings, SwipeDirection, type DateFilter, type FeedItem } from '@/lib/feed';
+import { useAuth } from '@/lib/auth';
+import {
+  loadFeed,
+  matchesDate,
+  rememberSwipe,
+  saveSwipe,
+  SwipeDirection,
+  useSwiped,
+  type DateFilter,
+  type FeedItem,
+} from '@/lib/feed';
 import { useMyProfile } from '@/lib/my-profile';
 
 /** The feed's two views, switched by the tabs under the header. */
@@ -28,30 +39,70 @@ const FeedView = {
 } as const;
 type FeedView = (typeof FeedView)[keyof typeof FeedView];
 
-/** The main screen: listings near you, as cards to swipe or, later, on a map. */
+/** One load's answer, so a late answer for another city or attempt is ignored. */
+type Loaded = { city: CitySlug; attempt: number; items: FeedItem[] };
+
+/** The main screen: meetups near you, as cards to swipe or, later, on a map. */
 export default function FeedScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { session } = useAuth();
+  const userId = session?.user.id ?? '';
   const { profile } = useMyProfile();
+  const isSwiped = useSwiped(userId);
+  const deck = useRef<SwipeDeckHandle>(null);
   const [view, setView] = useState<FeedView>(FeedView.Feed);
   const [menuOpen, setMenuOpen] = useState(false);
   const [now] = useState(() => new Date());
-  // Until the feed loads real listings, development builds show the ones from the design.
-  const [items] = useState<FeedItem[]>(() => (__DEV__ ? sampleListings(now) : []));
   const [chosenCity, setChosenCity] = useState<CitySlug | null>(null);
   const [date, setDate] = useState<DateFilter | null>(null);
-  const [swiped, setSwiped] = useState<string[]>([]);
-  const [sent, setSent] = useState(false);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  // The meetup whose note is being written, while the sheet is open.
+  const [noteFor, setNoteFor] = useState<FeedItem | null>(null);
+  const [sent, setSent] = useState<SentRequest | null>(null);
 
   // The person's own city; when theirs is not supported yet, the first in the list, where the app starts.
   const city = chosenCity ?? profile?.homeCity ?? CITIES[0].slug;
-  const left = items.filter((item) => item.city === city && !swiped.includes(item.id));
+
+  useEffect(() => {
+    let current = true;
+    void loadFeed(city).then((items) => {
+      if (!current) return;
+      if (items) {
+        setLoaded({ city, attempt, items });
+        setFailed(false);
+      } else {
+        setFailed(true);
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [city, attempt]);
+
+  const items = loaded?.city === city ? loaded.items : null;
+  const left = (items ?? []).filter((item) => !isSwiped(item.id));
   const shown = left.filter((item) => matchesDate(item.startsAt, date, now));
 
   function handleSwiped(item: FeedItem, direction: SwipeDirection) {
-    setSwiped((ids) => [...ids, item.id]);
-    setSent(direction === SwipeDirection.Right);
+    rememberSwipe(userId, item.id);
+    if (direction === SwipeDirection.Left) {
+      setSent(null);
+      // A skip that is not saved only brings the card back next time.
+      void saveSwipe(item.id, SwipeDirection.Left);
+    }
+  }
+
+  async function sendRequest(item: FeedItem, note: string) {
+    const error = await saveSwipe(item.id, SwipeDirection.Right, note);
+    if (error) return error;
+    setNoteFor(null);
+    setSent({ organizer: item.author.name, withNote: note.trim().length > 0 });
+    deck.current?.send();
+    return null;
   }
 
   let content: ReactNode;
@@ -63,16 +114,46 @@ export default function FeedScreen() {
         </ThemedText>
       </View>
     );
+  } else if (!items && failed) {
+    content = (
+      <View style={styles.message}>
+        <ThemedText themeColor="textSecondary" style={styles.center}>
+          {t('meetups.loadError')}
+        </ThemedText>
+        <Button
+          title={t('loadError.retry')}
+          variant="secondary"
+          onPress={() => {
+            setFailed(false);
+            setAttempt((value) => value + 1);
+          }}
+        />
+      </View>
+    );
+  } else if (!items) {
+    content = (
+      <View style={styles.message}>
+        <ActivityIndicator color={theme.textSecondary} />
+      </View>
+    );
   } else if (shown.length > 0) {
     content = (
       <View style={styles.deck}>
-        <SwipeDeck items={shown} now={now} sent={sent} onSwiped={handleSwiped} />
+        <SwipeDeck
+          ref={deck}
+          items={shown}
+          now={now}
+          sent={sent}
+          onVibe={setNoteFor}
+          onSwiped={handleSwiped}
+          onDetails={(item) => router.push({ pathname: '/meetups/[id]', params: { id: item.id } })}
+        />
       </View>
     );
   } else {
     content = (
       <View style={styles.message}>
-        <SentStatus visible={sent} />
+        <SentStatus sent={sent} />
         <ThemedText themeColor="textSecondary" style={styles.center}>
           {left.length > 0 ? t('feed.emptyFiltered') : t('feed.empty')}
         </ThemedText>
@@ -105,12 +186,12 @@ export default function FeedScreen() {
           city={city}
           onCityChange={(slug) => {
             setChosenCity(slug);
-            setSent(false);
+            setSent(null);
           }}
           date={date}
           onDateChange={(value) => {
             setDate(value);
-            setSent(false);
+            setSent(null);
           }}
         />
 
@@ -120,6 +201,13 @@ export default function FeedScreen() {
       </View>
 
       <SideMenu visible={menuOpen} onClose={() => setMenuOpen(false)} />
+      {noteFor ? (
+        <RequestNoteSheet
+          organizer={noteFor.author.name}
+          onSend={(note) => sendRequest(noteFor, note)}
+          onClose={() => setNoteFor(null)}
+        />
+      ) : null}
     </View>
   );
 }

@@ -19,9 +19,10 @@ const PICTURE_SIZE = 56;
 /**
  * A listing in the feed, as a «hobby profile»: the hobby and who it is for on top, then what,
  * when, where, how many people and what it costs, the author's note and the author with their
- * own level.
+ * own level. `onDetails` opens the meetup's own screen; without it, as in the create form's
+ * preview, the button only shows.
  */
-export function FeedCard({ item, now }: { item: FeedItem; now: Date }) {
+export function FeedCard({ item, now, onDetails }: { item: FeedItem; now: Date; onDetails?: () => void }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const fx = useEffects();
@@ -112,9 +113,11 @@ export function FeedCard({ item, now }: { item: FeedItem; now: Date }) {
                 ) : null}
               </View>
             </View>
-            {/* The listing's own screen comes in a later stage. */}
             <Pressable
-              accessibilityRole="button"
+              role="button"
+              aria-label={t('feed.details')}
+              disabled={!onDetails}
+              onPress={onDetails}
               style={({ pressed }) => [
                 styles.details,
                 { backgroundColor: fx.glass, borderColor: fx.glassBorder, boxShadow: fx.glassShadow },

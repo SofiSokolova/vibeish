@@ -34,10 +34,19 @@
     "nahLabel": "Nah: skip",
     "vibeLabel": "Vibe: ask to join",
     "sent": "Request sent",
+    "sentNote": "Request sent, {{name}} will see your note.",
     "empty": "No more meetups here for now. Check back later or create your own.",
     "emptyFiltered": "No meetups for these days yet. Try another filter.",
     "createOwn": "Create a meetup",
     "dayTimeTbd": "{{day}} · time agreed in the chat"
+  },
+  "note": {
+    "title": "Note with your request",
+    "label": "Note",
+    "placeholder": "Hi! I play a couple of times a month and can come early.",
+    "hint": "{{name}} will see your note and your profile.",
+    "send": "Send request",
+    "closed": "You can't ask to join this meetup anymore: it's full or closed."
   },
   "meetups": {
     "title": "Meetups",
@@ -89,6 +98,17 @@
     },
     "loadError": "Couldn't load the requests. Check your internet connection and try again.",
     "missing": "Meetup not found."
+  },
+  "meetup": {
+    "title": "Meetup",
+    "about": "About the meetup",
+    "organizer": "Hosted by {{name}}",
+    "timeInChat": "Time agreed in the chat",
+    "spotsLeft": "Open spots: {{left}}",
+    "splitPrice": "≈ {{price}} per person",
+    "paidPrice": "{{price}} per person",
+    "respond": "VIBE · ask to join",
+    "withdrawn": "Request withdrawn"
   },
   "create": {
     "title": "New meetup",
@@ -146,6 +166,8 @@
     "confirm": "Confirm",
     "sentTitle": "Your meetup is being reviewed",
     "sentBody": "We'll check it and then show it in the feed.",
+    "liveTitle": "Your meetup is live",
+    "liveBody": "It's in the feed now, and requests will show up in My meetups.",
     "ok": "OK",
     "errors": {
       "hobby": "Choose a hobby.",

@@ -23,6 +23,8 @@ type PreviewDialogProps = {
   /** The meetup as the feed will show it. */
   item: FeedItem | null;
   state: PublishState;
+  /** The published meetup is in the feed already rather than waiting for review. */
+  live: boolean;
   error: string | null;
   onConfirm: () => void;
   onClose: () => void;
@@ -30,16 +32,20 @@ type PreviewDialogProps = {
 
 /**
  * The step after «Publish»: the meetup's card as others will see it in the feed, with
- * «Confirm» to publish it and «Back» to keep editing. Once published, it says the meetup
- * waits for review.
+ * «Confirm» to publish it and «Back» to keep editing. Once published, it says whether the
+ * meetup is in the feed already or waits for review.
  */
-export function PreviewDialog({ visible, item, state, error, onConfirm, onClose }: PreviewDialogProps) {
+export function PreviewDialog({ visible, item, state, live, error, onConfirm, onClose }: PreviewDialogProps) {
   const { t } = useTranslation();
 
   if (state === PublishState.Published) {
     return (
-      <Dialog visible={visible} title={t('create.sentTitle')} closeLabel={t('create.ok')} onClose={onClose}>
-        <ThemedText>{t('create.sentBody')}</ThemedText>
+      <Dialog
+        visible={visible}
+        title={live ? t('create.liveTitle') : t('create.sentTitle')}
+        closeLabel={t('create.ok')}
+        onClose={onClose}>
+        <ThemedText>{live ? t('create.liveBody') : t('create.sentBody')}</ThemedText>
       </Dialog>
     );
   }

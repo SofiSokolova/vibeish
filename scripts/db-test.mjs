@@ -196,6 +196,14 @@ function feed(point = TALLINN, radiusKm = 25) {
   return run('select * from public.feed_listings($1, $2, $3)', [point.lat, point.lng, radiusKm]);
 }
 
+/** Turns on or off the approval that stands in for moderation until the moderation exists. */
+function setAutoApprove(on) {
+  return run(
+    `create or replace function private.listings_auto_approve() returns boolean
+       language sql stable set search_path = '' as $$ select ${on ? 'true' : 'false'} $$`
+  );
+}
+
 const results = [];
 async function test(name, fn) {
   try {
@@ -439,6 +447,10 @@ await test('users cannot make themselves admins', () =>
 );
 
 console.log('\nListings and the feed');
+
+// These tests check moderation as it works once it exists. The approval that stands in for it
+// until then is switched off here and has tests of its own at the end.
+await setAutoApprove(false);
 
 let listing;
 
@@ -816,6 +828,25 @@ await test('the API schema holds only the security definer functions the app cal
       'withdraw_application',
     ]
   );
+});
+
+console.log('\nUntil moderation exists');
+
+let unmoderated;
+
+await test('a new meetup is approved right away and others see it', async () => {
+  await setAutoApprove(true);
+  [{ id: unmoderated }] = await as('alice', () => createListing({ title: 'Chess in the park' }));
+  const seenByBob = await as('bob', () =>
+    run('select moderation_status from public.listings where id = $1', [unmoderated])
+  );
+  assert.deepEqual(seenByBob, [{ moderation_status: 'approved' }]);
+});
+
+await test('editing a meetup keeps it approved', async () => {
+  await as('alice', () => run(`update public.listings set title = 'Chess by the sea' where id = $1`, [unmoderated]));
+  const [row] = await run('select moderation_status from public.listings where id = $1', [unmoderated]);
+  assert.equal(row.moderation_status, 'approved');
 });
 
 console.log('\nConsistency with the app');

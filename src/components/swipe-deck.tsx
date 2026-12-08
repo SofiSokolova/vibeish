@@ -27,13 +27,28 @@ const LEAVE_MS = 220;
 
 type SwipeHandle = { swipe: (direction: SwipeDirection) => void };
 
+/** Sends the top card off to the right once its request to join went out. */
+export type SwipeDeckHandle = { send: () => void };
+
+/** A request to join that just went out: to whom, and whether a note went along. */
+export type SentRequest = { organizer: string; withNote: boolean };
+
 type SwipeDeckProps = {
+  ref?: Ref<SwipeDeckHandle>;
   /** The cards still to see; the first one is on top. */
   items: FeedItem[];
   now: Date;
   /** Shows under the card that a request to join went out. */
-  sent: boolean;
+  sent: SentRequest | null;
+  /**
+   * Asks to join the top card's meetup, by a swipe right or VIBE. The card comes back and
+   * waits for the note; `send()` then sends it away.
+   */
+  onVibe: (item: FeedItem) => void;
+  /** A card left: to the left once skipped, to the right once its request went out. */
   onSwiped: (item: FeedItem, direction: SwipeDirection) => void;
+  /** Opens the top card's meetup on its own screen. */
+  onDetails: (item: FeedItem) => void;
 };
 
 /**
@@ -41,10 +56,14 @@ type SwipeDeckProps = {
  * (vibe) or left to skip (nah). It can be dragged or sent with the buttons below, which
  * screen readers use too.
  */
-export function SwipeDeck({ items, now, sent, onSwiped }: SwipeDeckProps) {
+export function SwipeDeck({ ref, items, now, sent, onVibe, onSwiped, onDetails }: SwipeDeckProps) {
   const { t } = useTranslation();
   const fx = useEffects();
   const topCard = useRef<SwipeHandle>(null);
+
+  useImperativeHandle(ref, () => ({
+    send: () => topCard.current?.swipe(SwipeDirection.Right),
+  }));
   // How far the top card is dragged: the card underneath and the buttons follow it.
   const drag = useSharedValue(0);
   const [top, next] = items;
@@ -83,10 +102,12 @@ export function SwipeDeck({ items, now, sent, onSwiped }: SwipeDeckProps) {
             item={top}
             now={now}
             drag={drag}
+            onVibe={() => onVibe(top)}
             onSwiped={(direction) => onSwiped(top, direction)}
+            onDetails={() => onDetails(top)}
           />
         </View>
-        <SentStatus visible={sent} />
+        <SentStatus sent={sent} />
       </View>
 
       <View style={styles.actions}>
@@ -110,7 +131,7 @@ export function SwipeDeck({ items, now, sent, onSwiped }: SwipeDeckProps) {
           surface={{ backgroundImage: fx.vibe.background, borderColor: fx.vibe.border, boxShadow: fx.vibe.shadow }}
           iconColor={fx.vibe.icon}
           labelColor={fx.vibe.label}
-          onPress={() => topCard.current?.swipe(SwipeDirection.Right)}
+          onPress={() => onVibe(top)}
         />
       </View>
     </View>
@@ -122,11 +143,16 @@ type SwipeCardProps = {
   item: FeedItem;
   now: Date;
   drag: SharedValue<number>;
+  onVibe: () => void;
   onSwiped: (direction: SwipeDirection) => void;
+  onDetails: () => void;
 };
 
-/** The top card. It grows into place from the card underneath and leaves off the screen. */
-function SwipeCard({ ref, item, now, drag, onSwiped }: SwipeCardProps) {
+/**
+ * The top card. It grows into place from the card underneath and leaves off the screen; a
+ * swipe right brings it back to wait for the note.
+ */
+function SwipeCard({ ref, item, now, drag, onVibe, onSwiped, onDetails }: SwipeCardProps) {
   const { width } = useWindowDimensions();
   const x = useSharedValue(0);
   const appear = useSharedValue(0);
@@ -165,12 +191,14 @@ function SwipeCard({ ref, item, now, drag, onSwiped }: SwipeCardProps) {
       if (leaving.get()) return;
       const { translationX, velocityX } = event;
       const thrown = Math.abs(velocityX) > SWIPE_VELOCITY && Math.sign(velocityX) === Math.sign(translationX);
-      if (Math.abs(translationX) > SWIPE_DISTANCE || thrown) {
-        leave(translationX > 0 ? SwipeDirection.Right : SwipeDirection.Left);
-      } else {
-        x.set(withSpring(0));
-        drag.set(withSpring(0));
+      const decided = Math.abs(translationX) > SWIPE_DISTANCE || thrown;
+      if (decided && translationX < 0) {
+        leave(SwipeDirection.Left);
+        return;
       }
+      x.set(withSpring(0));
+      drag.set(withSpring(0));
+      if (decided) scheduleOnRN(onVibe);
     },
   });
 
@@ -188,7 +216,7 @@ function SwipeCard({ ref, item, now, drag, onSwiped }: SwipeCardProps) {
   return (
     <GestureDetector gesture={pan}>
       <Animated.View style={[styles.card, style]}>
-        <FeedCard item={item} now={now} />
+        <FeedCard item={item} now={now} onDetails={onDetails} />
       </Animated.View>
     </GestureDetector>
   );
@@ -238,12 +266,12 @@ function ActionButton({
 }
 
 /** Says that the request to join went out; it stays until the next card leaves. */
-export function SentStatus({ visible }: { visible: boolean }) {
+export function SentStatus({ sent }: { sent: SentRequest | null }) {
   const { t } = useTranslation();
   const fx = useEffects();
   return (
     <View role="status" aria-live="polite" style={styles.status}>
-      {visible ? (
+      {sent ? (
         <View style={[styles.sentPill, { backgroundColor: fx.sent.background }]}>
           <ThemedText
             style={[
@@ -251,7 +279,7 @@ export function SentStatus({ visible }: { visible: boolean }) {
               { color: fx.sent.text },
               fx.sent.glow ? { textShadowColor: fx.sent.glow, textShadowRadius: 12, textShadowOffset: { width: 0, height: 0 } } : null,
             ]}>
-            {t('feed.sent')}
+            {sent.withNote ? t('feed.sentNote', { name: sent.organizer }) : t('feed.sent')}
           </ThemedText>
         </View>
       ) : null}

@@ -31,6 +31,7 @@ import {
   DraftProblem,
   type ListingDraft,
 } from '@/lib/listing-form';
+import { ModerationStatus } from '@/lib/meetups';
 import { useMyProfile } from '@/lib/my-profile';
 import { supabase } from '@/lib/supabase';
 
@@ -52,6 +53,8 @@ export default function CreateScreen() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [publishState, setPublishState] = useState<PublishState>(PublishState.Idle);
   const [publishError, setPublishError] = useState<string | null>(null);
+  // Whether the published meetup went straight into the feed, as it does until there is moderation.
+  const [live, setLive] = useState(false);
 
   // Until someone picks the languages, the profile's own stand in, even if it loads later.
   const form = settleDraft(draft, profile?.languages ?? []);
@@ -93,12 +96,15 @@ export default function CreateScreen() {
   async function confirm() {
     setPublishState(PublishState.Publishing);
     setPublishError(null);
-    const { error } = await supabase.rpc('create_listing', createListingArgs(form));
+    const { data: id, error } = await supabase.rpc('create_listing', createListingArgs(form));
     if (error) {
       setPublishState(PublishState.Idle);
       setPublishError(t(isNetworkFailure(error) ? 'common.errors.network' : 'common.errors.generic'));
       return;
     }
+    // Without an answer here, the meetup is said to wait for review, which stays true soon enough.
+    const { data: created } = await supabase.from('listings').select('moderation_status').eq('id', id).maybeSingle();
+    setLive(created?.moderation_status === ModerationStatus.Approved);
     setPublishState(PublishState.Published);
   }
 
@@ -195,6 +201,7 @@ export default function CreateScreen() {
         visible={previewOpen}
         item={previewOpen ? previewItem() : null}
         state={publishState}
+        live={live}
         error={publishError}
         onConfirm={confirm}
         onClose={closePreview}
