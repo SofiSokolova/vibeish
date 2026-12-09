@@ -75,18 +75,36 @@ export async function removePhoto(path: string) {
   if (error) console.warn('Could not remove an old profile photo:', error.message);
 }
 
+/** Storage lists and removes at most this many files at a time. */
+const BATCH_SIZE = 1000;
+
+/** Every file under a folder of the bucket, including files in folders inside it. */
+async function listFiles(folder: string, offset = 0): Promise<string[]> {
+  const { data, error } = await supabase.storage.from(BUCKET).list(folder, { limit: BATCH_SIZE, offset });
+  if (error) throw error;
+  // A folder inside comes as an entry without an id.
+  const files = data.filter((entry) => entry.id !== null).map((entry) => `${folder}/${entry.name}`);
+  const inFolders = await Promise.all(
+    data.filter((entry) => entry.id === null).map((entry) => listFiles(`${folder}/${entry.name}`)),
+  );
+  const nextPage = data.length === BATCH_SIZE ? await listFiles(folder, offset + BATCH_SIZE) : [];
+  return [...files, ...inFolders.flat(), ...nextPage];
+}
+
 /**
  * Removes every file in the person's folder, which deleting the account needs first. Throws
- * when that failed, so the account stays until its photos are gone.
+ * when that failed, so the account stays until its photos are gone. Files in folders inside
+ * it go too: uploads allowed them before the account deletion fixes.
  */
 export async function removeAllPhotos(userId: string) {
-  const { data, error } = await supabase.storage.from(BUCKET).list(userId, { limit: 1000 });
-  if (error) throw error;
-  if (data.length === 0) return;
-  const { error: removeError } = await supabase.storage
-    .from(BUCKET)
-    .remove(data.map((file) => `${userId}/${file.name}`));
-  if (removeError) throw removeError;
+  const files = await listFiles(userId);
+  const batches = Array.from({ length: Math.ceil(files.length / BATCH_SIZE) }, (_, index) =>
+    files.slice(index * BATCH_SIZE, (index + 1) * BATCH_SIZE),
+  );
+  for (const batch of batches) {
+    const { error } = await supabase.storage.from(BUCKET).remove(batch);
+    if (error) throw error;
+  }
 }
 
 /** A temporary link to the photo at this path; null without a photo and while the link is made. */

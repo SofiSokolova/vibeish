@@ -132,6 +132,7 @@
     "read": "Loetud",
     "hidden": "Modereerimine peitis sõnumi",
     "hiddenWithReason": "Modereerimine peitis sõnumi: {{reason}}",
+    "deletedAccount": "Kustutatud konto",
     "notYet": "Vestlus avaneb, kui korraldaja kutsub esimese inimese.",
     "loadError": "Vestlust ei õnnestunud laadida. Kontrolli internetiühendust ja proovi uuesti."
   },
@@ -252,7 +253,7 @@
     "account": "Konto",
     "deleteAccount": "Kustuta konto",
     "deleteTitle": "Kas kustutada konto?",
-    "deleteBody": "Sinu profiil, foto, soovid ja sõnumid kustutatakse. Sinu korraldatud kohtumised kaovad koos vestlustega kõigi jaoks. Kontot ei saa hiljem taastada.",
+    "deleteBody": "Sinu profiil, foto ja soovid kustutatakse. Sõnumid jäävad vestlustesse, kuid ilma sinu nimeta. Sinu korraldatud kohtumised kaovad koos vestlustega kõigi jaoks. Kontot ei saa hiljem taastada.",
     "deleteConfirm": "Kustuta jäädavalt"
   },
   "category": {
@@ -332,6 +333,7 @@
   "onboarding": {
     "progress": "Samm {{step}}/{{total}}",
     "signOut": "Logi välja",
+    "emailBanned": "Selle e-posti aadressiga ei saa profiili luua: see on reeglite rikkumise eest blokeeritud.",
     "steps": {
       "rules": "Reeglid",
       "profile": "Sinust",

@@ -29,7 +29,8 @@ export type MessageStatus = (typeof MessageStatus)[keyof typeof MessageStatus];
 /** A message in a meetup's chat. */
 export type ChatMessage = {
   id: string;
-  senderId: string;
+  /** Null when the sender deleted the account: the message stays for the others. */
+  senderId: string | null;
   body: string;
   /** As the database wrote it; compare with `timeOf()`. */
   createdAt: string;
@@ -145,7 +146,9 @@ export async function loadChat(listingId: string): Promise<ChatData | typeof NO_
 
     // People who left the chat keep their names on what they wrote.
     const memberIds = new Set(members.map((member) => member.userId));
-    const formerIds = [...new Set(messages.map((message) => message.senderId))].filter((id) => !memberIds.has(id));
+    const formerIds = [...new Set(messages.map((message) => message.senderId))].filter(
+      (id): id is string => id !== null && !memberIds.has(id),
+    );
     const formerNames = new Map<string, string>();
     if (formerIds.length > 0) {
       const former = await supabase.from('profiles').select('id, display_name').in('id', formerIds);

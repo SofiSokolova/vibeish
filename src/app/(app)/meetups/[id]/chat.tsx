@@ -176,13 +176,17 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
     setMessages((current) => (current.some((item) => item.id === message.id) ? current : [...current, message]));
   }
 
-  // Each person keeps one color for their name, in the order they joined.
-  const colorOf = (senderId: string) => {
+  // Each person keeps one color for their name, in the order they joined. A deleted account
+  // has no name left, only a muted label.
+  const colorOf = (senderId: string | null) => {
+    if (senderId === null) return theme.textSecondary;
     const index = members.findIndex((member) => member.userId === senderId);
     return fx.chat.names[(index < 0 ? members.length : index) % fx.chat.names.length];
   };
-  const nameOf = (senderId: string) =>
-    members.find((member) => member.userId === senderId)?.name ?? chat.formerNames.get(senderId) ?? '';
+  const nameOf = (senderId: string | null) => {
+    if (senderId === null) return t('chat.deletedAccount');
+    return members.find((member) => member.userId === senderId)?.name ?? chat.formerNames.get(senderId) ?? '';
+  };
   const statusOf = (message: ChatMessage) =>
     members.some(
       (member) =>

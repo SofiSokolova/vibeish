@@ -404,7 +404,7 @@ export type Database = {
           hidden_reason: string | null
           id: string
           moderated_at: string | null
-          sender_id: string
+          sender_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -415,7 +415,7 @@ export type Database = {
           hidden_reason?: string | null
           id?: string
           moderated_at?: string | null
-          sender_id?: string
+          sender_id?: string | null
         }
         Update: {
           body?: string
@@ -425,7 +425,7 @@ export type Database = {
           hidden_reason?: string | null
           id?: string
           moderated_at?: string | null
-          sender_id?: string
+          sender_id?: string | null
         }
         Relationships: [
           {

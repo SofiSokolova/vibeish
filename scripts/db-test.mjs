@@ -79,6 +79,8 @@ const users = {
   henry: '00000000-0000-4000-8000-000000000012', // sends a wrong list of hobbies
   ivy: '00000000-0000-4000-8000-000000000013', // organizes a meetup, then deletes the account
   jack: '00000000-0000-4000-8000-000000000014', // joins Ivy's meetup, then deletes the account
+  kate: '00000000-0000-4000-8000-000000000015', // banned, then deletes the account
+  kate2: '00000000-0000-4000-8000-000000000016', // Kate signing up again after that
 };
 
 // Kadriorg park, about 2 km from the centre of Tallinn.
@@ -790,6 +792,10 @@ await test('people add photos only to their own folder', async () => {
   await as('bob', () => fails(addPhoto(photo('alice', 'fake.jpg')), /row-level security/));
 });
 
+await test('photos go straight into the folder, not into a folder inside it', () =>
+  as('alice', () => fails(addPhoto(photo('alice', 'nested/photo.jpg')), /row-level security/))
+);
+
 await test('banned users cannot add photos', () =>
   as('erin', () => fails(addPhoto(photo('erin')), /row-level security/))
 );
@@ -929,7 +935,7 @@ await test('people delete their own account and nobody else', async () => {
   assert.equal((await run('select id from public.profiles where id = $1', [users.ivy])).length, 1);
 });
 
-await test('a deleted account frees its spot and leaves the chat with its messages', async () => {
+await test('a deleted account frees its spot and leaves the chat', async () => {
   const [listing] = await run('select accepted_count from public.listings where id = $1', [farewell.id]);
   assert.equal(listing.accepted_count, 0);
   const members = await run('select user_id from public.chat_members where chat_id = $1', [farewellChat]);
@@ -937,7 +943,15 @@ await test('a deleted account frees its spot and leaves the chat with its messag
     members.map((row) => row.user_id),
     [users.ivy]
   );
-  assert.equal((await run('select id from public.messages where chat_id = $1', [farewellChat])).length, 0);
+});
+
+await test("a deleted account's messages stay in the chat without a sender and count as unread", async () => {
+  const messages = await as('ivy', () =>
+    run('select sender_id, body from public.messages where chat_id = $1', [farewellChat])
+  );
+  assert.deepEqual(messages, [{ sender_id: null, body: 'Bye, losers' }]);
+  const counts = await as('ivy', () => run('select listing_id, unread from public.chat_unread_counts()'));
+  assert.equal(counts.find((row) => row.listing_id === farewell.id)?.unread, 1);
 });
 
 await test('reports keep their copy of what a deleted account wrote', async () => {
@@ -953,6 +967,53 @@ await test("an organizer's deleted account takes their meetups and chats along",
   assert.equal((await run('select id from public.listings where id = $1', [farewell.id])).length, 0);
   assert.equal((await run('select id from public.chats where id = $1', [farewellChat])).length, 0);
 });
+
+console.log('\nBanned addresses');
+
+const rememberedFor = (email) =>
+  run('select user_id from private.banned_emails where email_hash = private.email_hash($1)', [email]);
+
+await test('a ban remembers the address and an unban forgets it', async () => {
+  // Erin was banned straight in the table, the way the dashboard does it.
+  assert.deepEqual(await rememberedFor('erin@example.test'), [{ user_id: users.erin }]);
+  await as('kate', () =>
+    run(`select public.complete_onboarding('Kate', $1::date, '{en}', 'tallinn', 'en')`, [yearsAgo(30)])
+  );
+  await as('dave', () => run(`select public.admin_ban_user($1, 'Spam')`, [users.kate]));
+  assert.deepEqual(await rememberedFor('kate@example.test'), [{ user_id: users.kate }]);
+  await as('dave', () => run('select public.admin_unban_user($1)', [users.kate]));
+  assert.deepEqual(await rememberedFor('kate@example.test'), []);
+});
+
+await test('a banned address stays remembered after its account is deleted', async () => {
+  await as('dave', () => run(`select public.admin_ban_user($1, 'Spam')`, [users.kate]));
+  await as('kate', () => run('select public.delete_account()'));
+  assert.deepEqual(await rememberedFor('kate@example.test'), [{ user_id: null }]);
+});
+
+await test('a banned address cannot start a new profile, under an alias either', async () => {
+  const onboard = () =>
+    as('kate2', () =>
+      run(`select public.complete_onboarding('Kate', $1::date, '{en}', 'tallinn', 'en')`, [yearsAgo(30)])
+    );
+  for (const email of ['kate@example.test', 'Kate+again@Example.test']) {
+    await run('update auth.users set email = $2 where id = $1', [users.kate2, email]);
+    await fails(onboard(), /email_banned/);
+  }
+  await run('update auth.users set email = $2 where id = $1', [users.kate2, 'kate.new@example.test']);
+  await onboard();
+});
+
+await test('Gmail addresses match without dots, other addresses keep them', async () => {
+  const [row] = await run(`
+    select private.email_hash('J.Doe+spam@GoogleMail.com') = private.email_hash('jdoe@gmail.com') as gmail,
+           private.email_hash('j.doe@example.test') = private.email_hash('jdoe@example.test') as other`);
+  assert.deepEqual(row, { gmail: true, other: false });
+});
+
+await test('people cannot read banned addresses', () =>
+  as('alice', () => fails(run('select email_hash from private.banned_emails'), /permission denied/))
+);
 
 console.log('\nConsistency with the app');
 

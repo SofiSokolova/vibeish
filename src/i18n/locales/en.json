@@ -132,6 +132,7 @@
     "read": "Read",
     "hidden": "Hidden by moderation",
     "hiddenWithReason": "Hidden by moderation: {{reason}}",
+    "deletedAccount": "Deleted account",
     "notYet": "The chat opens once the organizer invites the first person.",
     "loadError": "Couldn't load the chat. Check your internet connection and try again."
   },
@@ -252,7 +253,7 @@
     "account": "Account",
     "deleteAccount": "Delete account",
     "deleteTitle": "Delete your account?",
-    "deleteBody": "Your profile, photo, requests and messages will be deleted. Meetups you organize will disappear for everyone, along with their chats. You won't be able to get the account back.",
+    "deleteBody": "Your profile, photo and requests will be deleted. Your messages will stay in chats without your name. Meetups you organize will disappear for everyone, along with their chats. You won't be able to get the account back.",
     "deleteConfirm": "Delete for good"
   },
   "category": {
@@ -332,6 +333,7 @@
   "onboarding": {
     "progress": "Step {{step}} of {{total}}",
     "signOut": "Sign out",
+    "emailBanned": "You can't create a profile with this email address: it was banned for breaking the rules.",
     "steps": {
       "rules": "Rules",
       "profile": "About you",

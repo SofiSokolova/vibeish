@@ -132,6 +132,7 @@
     "read": "Luettu",
     "hidden": "Moderointi piilotti viestin",
     "hiddenWithReason": "Moderointi piilotti viestin: {{reason}}",
+    "deletedAccount": "Poistettu tili",
     "notYet": "Chat avautuu, kun järjestäjä kutsuu ensimmäisen ihmisen.",
     "loadError": "Chattia ei voitu ladata. Tarkista internetyhteys ja yritä uudelleen."
   },
@@ -252,7 +253,7 @@
     "account": "Tili",
     "deleteAccount": "Poista tili",
     "deleteTitle": "Poistetaanko tili?",
-    "deleteBody": "Profiilisi, kuvasi, pyyntösi ja viestisi poistetaan. Järjestämäsi tapaamiset ja niiden chatit katoavat kaikilta. Tiliä ei voi palauttaa.",
+    "deleteBody": "Profiilisi, kuvasi ja pyyntösi poistetaan. Viestisi jäävät chatteihin ilman nimeäsi. Järjestämäsi tapaamiset ja niiden chatit katoavat kaikilta. Tiliä ei voi palauttaa.",
     "deleteConfirm": "Poista pysyvästi"
   },
   "category": {
@@ -332,6 +333,7 @@
   "onboarding": {
     "progress": "Vaihe {{step}}/{{total}}",
     "signOut": "Kirjaudu ulos",
+    "emailBanned": "Tällä sähköpostiosoitteella ei voi luoda profiilia: se on estetty sääntörikkomusten vuoksi.",
     "steps": {
       "rules": "Säännöt",
       "profile": "Sinusta",

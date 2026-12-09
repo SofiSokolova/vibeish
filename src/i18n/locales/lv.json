@@ -132,6 +132,7 @@
     "read": "Izlasīts",
     "hidden": "Moderācija paslēpa ziņu",
     "hiddenWithReason": "Moderācija paslēpa ziņu: {{reason}}",
+    "deletedAccount": "Dzēsts konts",
     "notYet": "Čats atvērsies, kad rīkotājs uzaicinās pirmo cilvēku.",
     "loadError": "Neizdevās ielādēt čatu. Pārbaudi interneta savienojumu un mēģini vēlreiz."
   },
@@ -252,7 +253,7 @@
     "account": "Konts",
     "deleteAccount": "Dzēst kontu",
     "deleteTitle": "Dzēst kontu?",
-    "deleteBody": "Tavs profils, foto, pieteikumi un ziņas tiks dzēsti. Tevis rīkotās tikšanās kopā ar čatiem pazudīs visiem. Kontu atjaunot nevarēs.",
+    "deleteBody": "Tavs profils, foto un pieteikumi tiks dzēsti. Ziņas paliks čatos, bet bez tava vārda. Tevis rīkotās tikšanās kopā ar čatiem pazudīs visiem. Kontu atjaunot nevarēs.",
     "deleteConfirm": "Dzēst neatgriezeniski"
   },
   "category": {
@@ -332,6 +333,7 @@
   "onboarding": {
     "progress": "{{step}}. solis no {{total}}",
     "signOut": "Iziet",
+    "emailBanned": "Ar šo e-pasta adresi nevar izveidot profilu: tā ir bloķēta par noteikumu pārkāpšanu.",
     "steps": {
       "rules": "Noteikumi",
       "profile": "Par tevi",

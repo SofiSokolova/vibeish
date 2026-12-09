@@ -61,6 +61,7 @@ type ErrorKey =
   | 'onboarding.profile.errors.languages'
   | 'onboarding.city.errors.city'
   | 'onboarding.city.errors.otherCity'
+  | 'onboarding.emailBanned'
   | 'common.errors.network'
   | 'common.errors.generic';
 
@@ -169,6 +170,8 @@ export default function OnboardingScreen() {
     if (saveError.message.includes('must_be_adult')) {
       setStep(Step.Profile);
       setError('onboarding.profile.errors.underage');
+    } else if (saveError.message.includes('email_banned')) {
+      setError('onboarding.emailBanned');
     } else {
       setError(isNetworkFailure(saveError) ? 'common.errors.network' : 'common.errors.generic');
     }
