@@ -53,6 +53,7 @@
     "title": "Kohtumised",
     "mine": "Minu kohtumised",
     "requests": "Minu soovid",
+    "past": "Möödunud",
     "spotsLeft": "vabu kohti: {{left}}",
     "hostedBy": "korraldab {{name}}",
     "status": {
@@ -65,7 +66,8 @@
       "waiting": "Ootab vastust",
       "invited": "Sind kutsuti!",
       "declined": "Seekord mitte",
-      "noSpots": "Vabu kohti pole"
+      "noSpots": "Vabu kohti pole",
+      "past": "Läbi"
     },
     "reviewHintLabel": "Mis edasi saab",
     "reviewHint": "Tavaliselt võtab see paar minutit, siis ilmub kohtumine voogu.",
@@ -74,6 +76,12 @@
     "withdrawTitle": "Kas võtad soovi tagasi?",
     "withdrawBody": "Sellele kohtumisele ei saa sa uuesti soovi saata.",
     "withdrawConfirm": "Võta tagasi",
+    "cancel": "Tühista",
+    "cancelTitle": "Kas tühistad kohtumise?",
+    "cancelBody": "Kohtumine kaob voost ning osalejad ja vastust ootajad näevad, et see on tühistatud. Vestlus jääb veel 3 päevaks avatuks ja läheb siis arhiivi.",
+    "cancelBodyEmpty": "Keegi pole veel soovi saatnud, seega kohtumine lihtsalt kustutatakse.",
+    "cancelConfirm": "Tühista kohtumine",
+    "cancelKeep": "Ära tühista",
     "mineEmpty": "Siia ilmuvad kohtumised, mille sa lood.",
     "requestsEmpty": "Siia ilmuvad kohtumised, millega soovid liituda.",
     "loadError": "Kohtumisi ei õnnestunud laadida. Kontrolli internetiühendust ja proovi uuesti.",
@@ -126,6 +134,9 @@
     "botHello": "Tere kõigile! Tutvuge ja leppige detailid kokku, ärge häbenege. Ilma ebaviisakuse ja spämmita: sõnumeid kontrollib tehisintellekt.",
     "rules": "Reeglid",
     "placeholder": "Sõnum",
+    "endedNotice": "Kohtumine on läbi. Viimane päev, mil siia saab kirjutada: {{date}}.",
+    "cancelledNotice": "Kohtumine on tühistatud. Viimane päev, mil siia saab kirjutada: {{date}}.",
+    "archived": "Vestlus on arhiivis. Kustutamise kuupäev: {{date}}.",
     "send": "Saada",
     "sending": "Saadetakse",
     "delivered": "Kohale toimetatud",
@@ -253,7 +264,7 @@
     "account": "Konto",
     "deleteAccount": "Kustuta konto",
     "deleteTitle": "Kas kustutada konto?",
-    "deleteBody": "Sinu profiil, foto ja soovid kustutatakse. Sõnumid jäävad vestlustesse, kuid ilma sinu nimeta. Sinu korraldatud kohtumised kaovad koos vestlustega kõigi jaoks. Kontot ei saa hiljem taastada.",
+    "deleteBody": "Sinu profiil, foto ja soovid kustutatakse. Sõnumid jäävad vestlustesse, kuid ilma sinu nimeta. Sinu korraldatud kohtumised tühistatakse, kuid osalejatele jäävad nende vestlused alles. Kontot ei saa hiljem taastada.",
     "deleteConfirm": "Kustuta jäädavalt"
   },
   "category": {

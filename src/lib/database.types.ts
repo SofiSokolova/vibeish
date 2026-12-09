@@ -295,14 +295,17 @@ export type Database = {
         Row: {
           accepted_count: number
           already_going: number
-          author_id: string
+          author_id: string | null
+          cancelled_at: string | null
           category: string
+          chat_closes_at: string
           city: string
           cost_eur: number | null
           cost_type: string
           created_at: string
           description: string
           duration_minutes: number | null
+          expires_at: string
           group_max: number
           id: string
           languages: string[]
@@ -322,14 +325,17 @@ export type Database = {
         Insert: {
           accepted_count?: number
           already_going?: number
-          author_id?: string
+          author_id?: string | null
+          cancelled_at?: string | null
           category: string
+          chat_closes_at: string
           city: string
           cost_eur?: number | null
           cost_type?: string
           created_at?: string
           description?: string
           duration_minutes?: number | null
+          expires_at: string
           group_max: number
           id?: string
           languages?: string[]
@@ -348,14 +354,17 @@ export type Database = {
         Update: {
           accepted_count?: number
           already_going?: number
-          author_id?: string
+          author_id?: string | null
+          cancelled_at?: string | null
           category?: string
+          chat_closes_at?: string
           city?: string
           cost_eur?: number | null
           cost_type?: string
           created_at?: string
           description?: string
           duration_minutes?: number | null
+          expires_at?: string
           group_max?: number
           id?: string
           languages?: string[]
@@ -822,6 +831,7 @@ export type Database = {
         Returns: undefined
       }
       admin_unban_user: { Args: { p_user_id: string }; Returns: undefined }
+      cancel_listing: { Args: { p_listing_id: string }; Returns: string }
       chat_unread_counts: {
         Args: Record<PropertyKey, never>
         Returns: {

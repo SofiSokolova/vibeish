@@ -11,6 +11,8 @@ export const ICONS = {
   // The feed's filters and cards.
   filters: { ios: 'slider.horizontal.3', android: 'tune', web: 'tune' },
   chooseMore: { ios: 'chevron.down', android: 'keyboard_arrow_down', web: 'keyboard_arrow_down' },
+  /** Folds a section that `chooseMore` opened, such as past meetups. */
+  showLess: { ios: 'chevron.up', android: 'keyboard_arrow_up', web: 'keyboard_arrow_up' },
   more: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
   time: { ios: 'clock', android: 'schedule', web: 'schedule' },
   place: { ios: 'mappin.and.ellipse', android: 'location_on', web: 'location_on' },

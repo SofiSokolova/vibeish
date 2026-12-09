@@ -51,6 +51,8 @@ export const MeetupState = {
   Requests: 'requests',
   Full: 'full',
   Cancelled: 'cancelled',
+  /** The meetup's day is over. */
+  Past: 'past',
 } as const;
 export type MeetupState = (typeof MeetupState)[keyof typeof MeetupState];
 
@@ -79,6 +81,8 @@ export const RequestState = {
   Declined: 'declined',
   NoSpots: 'noSpots',
   Cancelled: 'cancelled',
+  /** The meetup's day is over. */
+  Past: 'past',
 } as const;
 export type RequestState = (typeof RequestState)[keyof typeof RequestState];
 
@@ -87,6 +91,8 @@ export type MyRequest = {
   /** The request's own id, which withdrawing it needs. */
   id: string;
   state: RequestState;
+  /** The organizer invited the person, whatever became of the meetup since. */
+  invited: boolean;
   /** What the person wrote when asking to join; may be empty. */
   note: string;
   meetup: MeetupBasics & {
@@ -98,15 +104,19 @@ export type MyRequest = {
 /** Something that went wrong while talking to the database. */
 export type MeetupsError = { message: string; code?: string };
 
+/** The person's meetups or requests: the ones still ahead, soonest first, and the ones whose day is over, latest first. */
+export type ByTime<T> = { upcoming: T[]; past: T[] };
+
 function categorySlug(value: string): CategorySlug | null {
   return CATEGORIES.find((item) => item.slug === value)?.slug ?? null;
 }
 
 /**
- * The meetups the person created that start on the given day or later, soonest first, each
- * with how many requests wait for an answer. Null when they could not be loaded.
+ * The meetups the person created, split at the given moment, each with how many requests wait
+ * for an answer. Past meetups stay until the database deletes them, a month after their chat
+ * closes. Null when they could not be loaded.
  */
-export async function loadMyMeetups(userId: string, since: Date): Promise<MyMeetup[] | null> {
+export async function loadMyMeetups(userId: string, since: Date): Promise<ByTime<MyMeetup> | null> {
   try {
     const { data, error } = await supabase
       .from('listings')
@@ -116,20 +126,24 @@ export async function loadMyMeetups(userId: string, since: Date): Promise<MyMeet
       .eq('author_id', userId)
       // Only the requests still waiting for an answer come along.
       .eq('applications.status', ApplicationStatus.Pending)
-      .gte('starts_at', since.toISOString())
       .order('starts_at');
     if (error) return null;
-    return data.map((row) => {
+    const meetups = data.map((row) => {
+      const startsAt = new Date(row.starts_at);
       const going = row.already_going + row.accepted_count;
       const newRequests = row.applications.length;
       return {
         id: row.id,
         category: categorySlug(row.category),
         title: row.title,
-        startsAt: new Date(row.starts_at),
+        startsAt,
         timeTbd: row.time_tbd,
         placeName: row.place_name,
-        state: meetupState(row.status, row.moderation_status, going >= row.group_max, newRequests),
+        state: meetupState(row.status, row.moderation_status, {
+          past: startsAt < since,
+          full: going >= row.group_max,
+          newRequests,
+        }),
         going,
         groupMax: row.group_max,
         newRequests,
@@ -137,13 +151,22 @@ export async function loadMyMeetups(userId: string, since: Date): Promise<MyMeet
         rejectionReason: row.moderation_reason,
       };
     });
+    return {
+      upcoming: meetups.filter((meetup) => meetup.startsAt >= since),
+      past: meetups.filter((meetup) => meetup.startsAt < since).reverse(),
+    };
   } catch {
     return null;
   }
 }
 
-function meetupState(status: string, moderation: string, full: boolean, newRequests: number): MeetupState {
+function meetupState(
+  status: string,
+  moderation: string,
+  { past, full, newRequests }: { past: boolean; full: boolean; newRequests: number },
+): MeetupState {
   if (status === ListingStatus.Cancelled) return MeetupState.Cancelled;
+  if (past) return MeetupState.Past;
   if (moderation === ModerationStatus.Pending) return MeetupState.Review;
   if (moderation === ModerationStatus.Rejected) return MeetupState.Rejected;
   // A full group takes nobody else, so requests left over cannot be answered.
@@ -152,11 +175,11 @@ function meetupState(status: string, moderation: string, full: boolean, newReque
 }
 
 /**
- * The person's requests to join others' meetups that start on the given day or later, soonest
- * first. A withdrawn request was their own choice and is left out. Null when they could not be
- * loaded.
+ * The person's requests to join others' meetups, split at the given moment. A withdrawn request
+ * was their own choice and is left out, and of past meetups only those they were invited to
+ * stay, for their chat. Null when they could not be loaded.
  */
-export async function loadMyRequests(userId: string, since: Date): Promise<MyRequest[] | null> {
+export async function loadMyRequests(userId: string, since: Date): Promise<ByTime<MyRequest> | null> {
   try {
     const { data, error } = await supabase
       .from('applications')
@@ -164,22 +187,23 @@ export async function loadMyRequests(userId: string, since: Date): Promise<MyReq
         'id, status, note, listings!inner(id, category, title, starts_at, time_tbd, place_name, status, group_max, already_going, accepted_count, author:profiles!listings_author_id_fkey(display_name))',
       )
       .eq('applicant_id', userId)
-      .neq('status', ApplicationStatus.Withdrawn)
-      .gte('listings.starts_at', since.toISOString());
+      .neq('status', ApplicationStatus.Withdrawn);
     if (error) return null;
-    return data
+    const requests = data
       .map((row) => {
         const listing = row.listings;
+        const startsAt = new Date(listing.starts_at);
         const full = listing.already_going + listing.accepted_count >= listing.group_max;
         return {
           id: row.id,
-          state: requestState(row.status, listing.status, full),
+          state: requestState(row.status, listing.status, { past: startsAt < since, full }),
+          invited: row.status === ApplicationStatus.Accepted,
           note: row.note,
           meetup: {
             id: listing.id,
             category: categorySlug(listing.category),
             title: listing.title,
-            startsAt: new Date(listing.starts_at),
+            startsAt,
             timeTbd: listing.time_tbd,
             placeName: listing.place_name,
             organizer: listing.author?.display_name ?? null,
@@ -187,13 +211,22 @@ export async function loadMyRequests(userId: string, since: Date): Promise<MyReq
         };
       })
       .sort((a, b) => a.meetup.startsAt.getTime() - b.meetup.startsAt.getTime());
+    return {
+      upcoming: requests.filter((request) => request.meetup.startsAt >= since),
+      past: requests.filter((request) => request.meetup.startsAt < since && request.invited).reverse(),
+    };
   } catch {
     return null;
   }
 }
 
-function requestState(status: string, listingStatus: string, full: boolean): RequestState {
+function requestState(
+  status: string,
+  listingStatus: string,
+  { past, full }: { past: boolean; full: boolean },
+): RequestState {
   if (listingStatus === ListingStatus.Cancelled) return RequestState.Cancelled;
+  if (past) return RequestState.Past;
   if (status === ApplicationStatus.Accepted) return RequestState.Invited;
   if (status === ApplicationStatus.Declined) return RequestState.Declined;
   // The group filled up before the author answered.
@@ -204,6 +237,19 @@ function requestState(status: string, listingStatus: string, full: boolean): Req
 export async function withdrawRequest(id: string): Promise<MeetupsError | null> {
   try {
     const { error } = await supabase.rpc('withdraw_application', { p_application_id: id });
+    return error;
+  } catch (error) {
+    return { message: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/**
+ * Cancels one of the person's meetups before it starts; one that nobody is waiting on or coming
+ * to is deleted instead. Returns what went wrong, or null when it worked.
+ */
+export async function cancelMeetup(id: string): Promise<MeetupsError | null> {
+  try {
+    const { error } = await supabase.rpc('cancel_listing', { p_listing_id: id });
     return error;
   } catch (error) {
     return { message: error instanceof Error ? error.message : String(error) };
@@ -331,7 +377,9 @@ export async function answerRequest(requestId: string, invite: boolean): Promise
 }
 
 /** A meetup as its own screen shows it. */
-export type MeetupDetails = FeedItem & {
+export type MeetupDetails = Omit<FeedItem, 'author'> & {
+  /** Null once the organizer deleted the account: the meetup stays for the people in it. */
+  author: FeedItem['author'] | null;
   /** The languages spoken at the meetup, as codes. */
   languages: string[];
   /** The person's own meetup, which they cannot ask to join. */
@@ -355,19 +403,24 @@ export async function loadMeetup(userId: string, id: string): Promise<MeetupDeta
       .eq('id', id)
       .maybeSingle();
     if (error) return null;
-    if (!data?.author) return MISSING_MEETUP;
+    // An organizer whose profile the person cannot see hides the meetup too, unless the
+    // organizer deleted the account.
+    if (!data || (data.author_id !== null && !data.author)) return MISSING_MEETUP;
     const category = categorySlug(data.category);
     const city = CITIES.find((item) => item.slug === data.city)?.slug;
     const costType = Object.values(CostType).find((type) => type === data.cost_type);
     if (!category || !city || !costType) return MISSING_MEETUP;
 
+    const authorId = data.author_id;
     const [interest, request] = await Promise.all([
-      supabase
-        .from('user_interests')
-        .select('skill_level')
-        .eq('user_id', data.author_id)
-        .eq('category', data.category)
-        .maybeSingle(),
+      authorId
+        ? supabase
+            .from('user_interests')
+            .select('skill_level')
+            .eq('user_id', authorId)
+            .eq('category', data.category)
+            .maybeSingle()
+        : { data: null, error: null },
       supabase.from('applications').select('status').eq('listing_id', id).eq('applicant_id', userId).maybeSingle(),
     ]);
     if (interest.error || request.error) return null;
@@ -386,11 +439,13 @@ export async function loadMeetup(userId: string, id: string): Promise<MeetupDeta
       spotsLeft: Math.max(0, data.group_max - data.already_going - data.accepted_count),
       costType,
       costEur: data.cost_eur,
-      author: {
-        name: data.author.display_name,
-        avatarPath: data.author.avatar_path,
-        level: toSkillLevel(interest.data?.skill_level),
-      },
+      author: data.author
+        ? {
+            name: data.author.display_name,
+            avatarPath: data.author.avatar_path,
+            level: toSkillLevel(interest.data?.skill_level),
+          }
+        : null,
       languages: data.languages,
       own: data.author_id === userId,
       cancelled: data.status === ListingStatus.Cancelled,

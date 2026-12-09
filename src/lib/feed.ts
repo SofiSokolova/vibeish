@@ -72,9 +72,12 @@ export function matchesDate(startsAt: Date, filter: DateFilter | null, now: Date
   return startsAt >= saturday && startsAt < atMidnight(saturday, 2);
 }
 
-/** When a listing starts: the weekday and time within the coming week, the date and time after that. */
+/**
+ * When a listing starts: the weekday and time within the coming week, the date and time after
+ * that and for a meetup that is over.
+ */
 export function formatWhen(startsAt: Date, now: Date, locale: string): string {
-  const withinWeek = startsAt < atMidnight(now, 7);
+  const withinWeek = startsAt >= atMidnight(now) && startsAt < atMidnight(now, 7);
   const text = new Intl.DateTimeFormat(
     locale,
     withinWeek

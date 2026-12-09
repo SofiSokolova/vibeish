@@ -20,11 +20,13 @@ import { isNetworkFailure } from '@/lib/auth-errors';
 import { loadUnreadCounts } from '@/lib/chat';
 import { formatDay, formatWhen } from '@/lib/feed';
 import {
+  cancelMeetup,
   loadMyMeetups,
   loadMyRequests,
   MeetupState,
   RequestState,
   withdrawRequest,
+  type ByTime,
   type MyMeetup,
   type MyRequest,
 } from '@/lib/meetups';
@@ -59,6 +61,7 @@ const MEETUP_LOOKS: Record<MeetupState, Look> = {
   [MeetupState.Requests]: { tone: Tone.Pink, highlighted: true },
   [MeetupState.Full]: { tone: Tone.Green },
   [MeetupState.Cancelled]: { tone: Tone.Muted, faded: true },
+  [MeetupState.Past]: { tone: Tone.Muted, faded: true },
 };
 
 const REQUEST_LOOKS: Record<RequestState, Look> = {
@@ -67,6 +70,7 @@ const REQUEST_LOOKS: Record<RequestState, Look> = {
   [RequestState.Declined]: { tone: Tone.Muted, faded: true },
   [RequestState.NoSpots]: { tone: Tone.Muted, faded: true },
   [RequestState.Cancelled]: { tone: Tone.Muted, faded: true },
+  [RequestState.Past]: { tone: Tone.Muted, faded: true },
 };
 
 /** One load's answer, so a late answer for another person or attempt is ignored. */
@@ -74,13 +78,13 @@ type Loaded = {
   userId: string;
   attempt: number;
   now: Date;
-  mine: MyMeetup[];
-  requests: MyRequest[];
+  mine: ByTime<MyMeetup>;
+  requests: ByTime<MyRequest>;
   /** Unread messages in each chat the person is in, by meetup. */
   unread: Map<string, number>;
 };
 
-type WithdrawErrorKey = 'common.errors.network' | 'common.errors.generic';
+type ActionErrorKey = 'common.errors.network' | 'common.errors.generic';
 
 /** The person's meetups as two tabs: the ones they created and the ones they asked to join. */
 export default function MeetupsScreen() {
@@ -94,7 +98,10 @@ export default function MeetupsScreen() {
   const [attempt, setAttempt] = useState(0);
   const [withdrawing, setWithdrawing] = useState<MyRequest | null>(null);
   const [withdrawBusy, setWithdrawBusy] = useState(false);
-  const [withdrawError, setWithdrawError] = useState<WithdrawErrorKey | null>(null);
+  const [withdrawError, setWithdrawError] = useState<ActionErrorKey | null>(null);
+  const [cancelling, setCancelling] = useState<MyMeetup | null>(null);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [cancelError, setCancelError] = useState<ActionErrorKey | null>(null);
 
   // Loads again whenever the screen comes back into view, such as after publishing a meetup.
   useFocusEffect(
@@ -102,7 +109,7 @@ export default function MeetupsScreen() {
       if (!userId) return;
       let current = true;
       const now = new Date();
-      // A meetup stays in the list until the end of its day.
+      // A meetup stays in the list until the end of its day, then moves to the past ones.
       const since = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       void Promise.all([loadMyMeetups(userId, since), loadMyRequests(userId, since), loadUnreadCounts()]).then(
         ([mine, requests, unread]) => {
@@ -122,7 +129,7 @@ export default function MeetupsScreen() {
   );
 
   const data = loaded?.userId === userId ? loaded : null;
-  const counts = data ? { mine: data.mine.length, requests: data.requests.length } : null;
+  const counts = data ? { mine: data.mine.upcoming.length, requests: data.requests.upcoming.length } : null;
 
   function openWithdraw(request: MyRequest) {
     setWithdrawError(null);
@@ -141,9 +148,37 @@ export default function MeetupsScreen() {
     }
     const id = withdrawing.id;
     setLoaded((previous) =>
-      previous ? { ...previous, requests: previous.requests.filter((request) => request.id !== id) } : previous,
+      previous
+        ? {
+            ...previous,
+            requests: {
+              ...previous.requests,
+              upcoming: previous.requests.upcoming.filter((request) => request.id !== id),
+            },
+          }
+        : previous,
     );
     setWithdrawing(null);
+  }
+
+  function openCancel(meetup: MyMeetup) {
+    setCancelError(null);
+    setCancelling(meetup);
+  }
+
+  async function confirmCancel() {
+    if (!cancelling) return;
+    setCancelBusy(true);
+    setCancelError(null);
+    const error = await cancelMeetup(cancelling.id);
+    setCancelBusy(false);
+    if (error) {
+      setCancelError(isNetworkFailure(error) ? 'common.errors.network' : 'common.errors.generic');
+      return;
+    }
+    setCancelling(null);
+    // A cancelled meetup changes its status and one nobody asked to join is gone, so the list loads again.
+    setAttempt((value) => value + 1);
   }
 
   let content: ReactNode;
@@ -166,42 +201,66 @@ export default function MeetupsScreen() {
       <ActivityIndicator color={theme.textSecondary} style={styles.loading} />
     );
   } else if (tab === Tab.Mine) {
-    content =
-      data.mine.length > 0 ? (
-        <View role="list" style={styles.list}>
-          {data.mine.map((meetup) => (
-            <MyMeetupCard key={meetup.id} meetup={meetup} now={data.now} unread={data.unread.get(meetup.id)} />
-          ))}
-        </View>
-      ) : (
-        <View style={styles.message}>
-          <ThemedText themeColor="textSecondary" style={styles.center}>
-            {t('meetups.mineEmpty')}
-          </ThemedText>
-          <Button title={t('feed.createOwn')} onPress={() => router.push('/create')} />
-        </View>
-      );
+    const meetupCard = (meetup: MyMeetup) => (
+      <MyMeetupCard
+        key={meetup.id}
+        meetup={meetup}
+        now={data.now}
+        unread={data.unread.get(meetup.id)}
+        onCancel={() => openCancel(meetup)}
+      />
+    );
+    content = (
+      <>
+        {data.mine.upcoming.length > 0 ? (
+          <View role="list" style={styles.list}>
+            {data.mine.upcoming.map(meetupCard)}
+          </View>
+        ) : (
+          <View style={styles.message}>
+            <ThemedText themeColor="textSecondary" style={styles.center}>
+              {t('meetups.mineEmpty')}
+            </ThemedText>
+            <Button title={t('feed.createOwn')} onPress={() => router.push('/create')} />
+          </View>
+        )}
+        {data.mine.past.length > 0 ? (
+          <PastMeetups key={Tab.Mine} count={data.mine.past.length}>
+            {data.mine.past.map(meetupCard)}
+          </PastMeetups>
+        ) : null}
+      </>
+    );
   } else {
-    content =
-      data.requests.length > 0 ? (
-        <View role="list" style={styles.list}>
-          {data.requests.map((request) => (
-            <MyRequestCard
-              key={request.id}
-              request={request}
-              now={data.now}
-              unread={data.unread.get(request.meetup.id)}
-              onWithdraw={() => openWithdraw(request)}
-            />
-          ))}
-        </View>
-      ) : (
-        <View style={styles.message}>
-          <ThemedText themeColor="textSecondary" style={styles.center}>
-            {t('meetups.requestsEmpty')}
-          </ThemedText>
-        </View>
-      );
+    const requestCard = (request: MyRequest) => (
+      <MyRequestCard
+        key={request.id}
+        request={request}
+        now={data.now}
+        unread={data.unread.get(request.meetup.id)}
+        onWithdraw={() => openWithdraw(request)}
+      />
+    );
+    content = (
+      <>
+        {data.requests.upcoming.length > 0 ? (
+          <View role="list" style={styles.list}>
+            {data.requests.upcoming.map(requestCard)}
+          </View>
+        ) : (
+          <View style={styles.message}>
+            <ThemedText themeColor="textSecondary" style={styles.center}>
+              {t('meetups.requestsEmpty')}
+            </ThemedText>
+          </View>
+        )}
+        {data.requests.past.length > 0 ? (
+          <PastMeetups key={Tab.Requests} count={data.requests.past.length}>
+            {data.requests.past.map(requestCard)}
+          </PastMeetups>
+        ) : null}
+      </>
+    );
   }
 
   return (
@@ -217,6 +276,26 @@ export default function MeetupsScreen() {
         action={{ label: t('meetups.withdrawConfirm'), onPress: () => void confirmWithdraw(), loading: withdrawBusy }}>
         <ThemedText themeColor="textSecondary">{t('meetups.withdrawBody')}</ThemedText>
         <FieldError error={withdrawError ? t(withdrawError) : null} />
+      </Dialog>
+
+      <Dialog
+        visible={cancelling !== null}
+        title={t('meetups.cancelTitle')}
+        closeLabel={t('meetups.cancelKeep')}
+        onClose={() => setCancelling(null)}
+        action={{
+          label: t('meetups.cancelConfirm'),
+          onPress: () => void confirmCancel(),
+          loading: cancelBusy,
+          danger: true,
+        }}>
+        <ThemedText themeColor="textSecondary">
+          {/* A meetup nobody is waiting on or coming to is deleted instead (`cancel_listing()`). */}
+          {cancelling && cancelling.newRequests + cancelling.invited === 0
+            ? t('meetups.cancelBodyEmpty')
+            : t('meetups.cancelBody')}
+        </ThemedText>
+        <FieldError error={cancelError ? t(cancelError) : null} />
       </Dialog>
     </Screen>
   );
@@ -278,7 +357,17 @@ function useWhen(startsAt: Date, timeTbd: boolean, now: Date): string {
  * A meetup the person created, with where it stands. `unread` counts the chat's unread
  * messages and is undefined while the meetup has no chat.
  */
-function MyMeetupCard({ meetup, now, unread }: { meetup: MyMeetup; now: Date; unread: number | undefined }) {
+function MyMeetupCard({
+  meetup,
+  now,
+  unread,
+  onCancel,
+}: {
+  meetup: MyMeetup;
+  now: Date;
+  unread: number | undefined;
+  onCancel: () => void;
+}) {
   const { t } = useTranslation();
   const when = useWhen(meetup.startsAt, meetup.timeTbd, now);
   const open = meetup.state === MeetupState.Live || meetup.state === MeetupState.Requests;
@@ -299,6 +388,9 @@ function MyMeetupCard({ meetup, now, unread }: { meetup: MyMeetup; now: Date; un
   // The requests open once there is someone to answer or someone already invited.
   const approved = open || meetup.state === MeetupState.Full;
   const hasRequests = approved && (meetup.newRequests > 0 || meetup.invited > 0);
+  // A meetup can be called off until it starts.
+  const cancellable =
+    meetup.state !== MeetupState.Cancelled && meetup.state !== MeetupState.Past && meetup.startsAt > now;
 
   return (
     <MeetupCard
@@ -333,11 +425,17 @@ function MyMeetupCard({ meetup, now, unread }: { meetup: MyMeetup; now: Date; un
           onPress={() => router.push({ pathname: '/meetups/[id]/chat', params: { id: meetup.id } })}
         />
       )}
+      {cancellable ? (
+        <CardAction label={t('meetups.cancel')} accessibleLabel={t('meetups.cancelConfirm')} onPress={onCancel} />
+      ) : null}
     </MeetupCard>
   );
 }
 
-/** The person's request to join someone else's meetup, with where it stands and, once invited, its chat. */
+/**
+ * The person's request to join someone else's meetup, with where it stands and, once invited,
+ * its chat. `unread` is undefined while the person is not in the chat.
+ */
 function MyRequestCard({
   request,
   now,
@@ -365,7 +463,8 @@ function MyRequestCard({
       look={REQUEST_LOOKS[request.state]}
       note={waiting && request.note ? t('meetups.yourNote', { note: request.note }) : null}>
       {waiting ? <CardAction label={t('meetups.withdraw')} onPress={onWithdraw} /> : null}
-      {request.state === RequestState.Invited && unread !== undefined ? (
+      {/* The chat stays after the meetup is over or cancelled, until it is deleted. */}
+      {unread === undefined ? null : (
         <CardAction
           label={t('meetups.openChat')}
           accessibleLabel={unread > 0 ? t('meetups.chatWithNew', { number: unread }) : undefined}
@@ -373,8 +472,36 @@ function MyRequestCard({
           look="main"
           onPress={() => router.push({ pathname: '/meetups/[id]/chat', params: { id: meetup.id } })}
         />
-      ) : null}
+      )}
     </MeetupCard>
+  );
+}
+
+/** The meetups whose day is over, folded under a button at the end of the list. */
+function PastMeetups({ count, children }: { count: number; children: ReactNode }) {
+  const { t } = useTranslation();
+  const fx = useEffects();
+  const [open, setOpen] = useState(false);
+  // No-break spaces keep the count with the word, as on the tabs.
+  const label = `${t('meetups.past')} · ${count}`;
+
+  return (
+    <View style={styles.list}>
+      <Pressable
+        role="button"
+        aria-label={label}
+        aria-expanded={open}
+        onPress={() => setOpen((value) => !value)}
+        style={({ pressed }) => [styles.pastToggle, pressed && styles.pressed]}>
+        <ThemedText style={[styles.pastText, { color: fx.card.meta }]}>{label}</ThemedText>
+        <Icon name={open ? ICONS.showLess : ICONS.chooseMore} color={fx.card.meta} size={20} />
+      </Pressable>
+      {open ? (
+        <View role="list" style={styles.list}>
+          {children}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -608,6 +735,18 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 14,
     fontWeight: 800,
+  },
+  pastToggle: {
+    flexDirection: 'row',
+    gap: 4,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pastText: {
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: 700,
   },
   message: {
     alignItems: 'center',

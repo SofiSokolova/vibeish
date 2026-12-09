@@ -48,6 +48,9 @@ import { formatDay, formatWhen } from '@/lib/feed';
 /** The longest message, as the database allows. */
 const MESSAGE_MAX_LENGTH = 2000;
 
+/** The longest a timer can wait, about 24 days. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
 type SendErrorKey = 'common.errors.network' | 'common.errors.generic';
 
 /** One load's answer, so a late answer for another meetup or attempt is ignored. */
@@ -132,8 +135,17 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [now] = useState(() => new Date());
   const { chatId, listing } = chat;
+  const [closed, setClosed] = useState(() => now >= listing.chatClosesAt);
   const locale = i18n.language;
   const sides = { paddingLeft: insets.left + Spacing.three, paddingRight: insets.right + Spacing.three };
+
+  // The chat turns into an archive when it closes, also while it is on screen.
+  useEffect(() => {
+    const left = listing.chatClosesAt.getTime() - Date.now();
+    if (closed || left > MAX_TIMER_MS) return undefined;
+    const timer = setTimeout(() => setClosed(true), left);
+    return () => clearTimeout(timer);
+  }, [closed, listing.chatClosesAt]);
 
   useEffect(
     () =>
@@ -199,6 +211,18 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
     ? t('feed.dayTimeTbd', { day: formatDay(listing.startsAt, locale) })
     : formatWhen(listing.startsAt, now, locale);
   const place = listing.city ? `${listing.placeName}, ${t(`city.${listing.city}`)}` : listing.placeName;
+
+  // After the meetup's day, or once it is cancelled, the chat says until when people can still
+  // write, and an archive says when it will be deleted.
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let notice: string | null = null;
+  if (closed) {
+    notice = t('chat.archived', { date: formatDate(listing.expiresAt, locale) });
+  } else if (listing.cancelled || listing.startsAt < today) {
+    // The chat closes at midnight, so the day before it is the last one to write.
+    const lastDay = formatDate(new Date(listing.chatClosesAt.getTime() - 1), locale);
+    notice = t(listing.cancelled ? 'chat.cancelledNotice' : 'chat.endedNotice', { date: lastDay });
+  }
 
   return (
     <KeyboardAvoidingView
@@ -279,49 +303,56 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
           { paddingBottom: insets.bottom + 12, borderTopColor: fx.bar.border, backgroundColor: theme.background },
         ]}>
         <View style={[styles.column, styles.composerColumn]}>
-          <FieldError error={error ? t(error) : null} />
-          <View style={styles.composerRow}>
-            <TextInput
-              value={draft}
-              onChangeText={(value) => {
-                setDraft(value);
-                setError(null);
-              }}
-              multiline
-              // The web's text area starts two lines tall otherwise.
-              rows={Platform.OS === 'web' ? 1 : undefined}
-              maxLength={MESSAGE_MAX_LENGTH}
-              placeholder={t('chat.placeholder')}
-              placeholderTextColor={theme.textSecondary}
-              accessibilityLabel={t('chat.placeholder')}
-              // On the web, Enter sends and Shift+Enter starts a new line.
-              onKeyPress={(event) => {
-                if (Platform.OS !== 'web') return;
-                const { key, shiftKey } = event.nativeEvent as { key: string; shiftKey?: boolean };
-                if (key === 'Enter' && !shiftKey) {
-                  event.preventDefault();
-                  void send();
-                }
-              }}
-              style={[
-                styles.input,
-                { color: theme.text, backgroundColor: fx.chat.input.background, borderColor: fx.chat.input.border },
-              ]}
-            />
-            <Pressable
-              role="button"
-              aria-label={t('chat.send')}
-              disabled={!draft.trim()}
-              onPress={() => void send()}
-              style={({ pressed }) => [
-                styles.send,
-                { backgroundImage: fx.create.background, boxShadow: fx.chat.sendGlow },
-                !draft.trim() && styles.disabled,
-                pressed && styles.pressed,
-              ]}>
-              <Icon name={ICONS.send} color={fx.create.icon} size={20} />
-            </Pressable>
-          </View>
+          {notice ? (
+            <ThemedText role="status" themeColor="textSecondary" style={[styles.notice, closed && styles.archived]}>
+              {notice}
+            </ThemedText>
+          ) : null}
+          {closed ? null : <FieldError error={error ? t(error) : null} />}
+          {closed ? null : (
+            <View style={styles.composerRow}>
+              <TextInput
+                value={draft}
+                onChangeText={(value) => {
+                  setDraft(value);
+                  setError(null);
+                }}
+                multiline
+                // The web's text area starts two lines tall otherwise.
+                rows={Platform.OS === 'web' ? 1 : undefined}
+                maxLength={MESSAGE_MAX_LENGTH}
+                placeholder={t('chat.placeholder')}
+                placeholderTextColor={theme.textSecondary}
+                accessibilityLabel={t('chat.placeholder')}
+                // On the web, Enter sends and Shift+Enter starts a new line.
+                onKeyPress={(event) => {
+                  if (Platform.OS !== 'web') return;
+                  const { key, shiftKey } = event.nativeEvent as { key: string; shiftKey?: boolean };
+                  if (key === 'Enter' && !shiftKey) {
+                    event.preventDefault();
+                    void send();
+                  }
+                }}
+                style={[
+                  styles.input,
+                  { color: theme.text, backgroundColor: fx.chat.input.background, borderColor: fx.chat.input.border },
+                ]}
+              />
+              <Pressable
+                role="button"
+                aria-label={t('chat.send')}
+                disabled={!draft.trim()}
+                onPress={() => void send()}
+                style={({ pressed }) => [
+                  styles.send,
+                  { backgroundImage: fx.create.background, boxShadow: fx.chat.sendGlow },
+                  !draft.trim() && styles.disabled,
+                  pressed && styles.pressed,
+                ]}>
+                <Icon name={ICONS.send} color={fx.create.icon} size={20} />
+              </Pressable>
+            </View>
+          )}
         </View>
       </View>
 
@@ -330,6 +361,11 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
       </Dialog>
     </KeyboardAvoidingView>
   );
+}
+
+/** A day and month, such as «16 декабря». */
+function formatDate(date: Date, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(date);
 }
 
 /** A message's time: just the hour and minute today, with the date before that. */
@@ -614,6 +650,15 @@ const styles = StyleSheet.create({
   },
   composerColumn: {
     gap: Spacing.one,
+  },
+  notice: {
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: 'center',
+  },
+  // Without the field under it, the archive's line takes the field's place.
+  archived: {
+    paddingVertical: 6,
   },
   composerRow: {
     flexDirection: 'row',

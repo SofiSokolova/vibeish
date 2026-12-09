@@ -63,6 +63,21 @@ const SUPABASE_STAND_IN = `
   grant all on storage.objects to anon, authenticated, service_role;
   grant select on storage.buckets to anon, authenticated, service_role;
 
+  -- Supabase Cron: only the list of jobs, since nothing runs them here. PGlite has no
+  -- pg_cron, so the migrations' create extension for it is skipped below.
+  create schema cron;
+  create table cron.job (
+    jobid bigserial primary key,
+    jobname text unique,
+    schedule text not null,
+    command text not null
+  );
+  create function cron.schedule(job_name text, schedule text, command text) returns bigint language sql as $$
+    insert into cron.job (jobname, schedule, command) values (job_name, schedule, command)
+    on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command
+    returning jobid
+  $$;
+
   -- Like a project created with "Automatically expose new tables" turned off: new
   -- tables get no privileges until a migration grants them.
 `;
@@ -81,6 +96,7 @@ const users = {
   jack: '00000000-0000-4000-8000-000000000014', // joins Ivy's meetup, then deletes the account
   kate: '00000000-0000-4000-8000-000000000015', // banned, then deletes the account
   kate2: '00000000-0000-4000-8000-000000000016', // Kate signing up again after that
+  liam: '00000000-0000-4000-8000-000000000017', // organizes a meetup with Bob in it, then deletes the account
 };
 
 // Kadriorg park, about 2 km from the centre of Tallinn.
@@ -225,7 +241,9 @@ async function test(name, fn) {
 await db.exec(SUPABASE_STAND_IN);
 for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort()) {
   try {
-    await db.exec(readFileSync(path.join(migrationsDir, file), 'utf8'));
+    const sql = readFileSync(path.join(migrationsDir, file), 'utf8');
+    // PGlite has no pg_cron; the stand-in above takes its place.
+    await db.exec(sql.replace(/create extension if not exists pg_cron[^;]*;/gi, ''));
     console.log(`applied ${file}`);
   } catch (error) {
     console.error(`✗ ${file}: ${error.message}`);
@@ -862,6 +880,7 @@ await test('the API schema holds only the security definer functions the app cal
       'admin_hide_message',
       'admin_moderate_listing',
       'admin_unban_user',
+      'cancel_listing',
       'complete_onboarding',
       'decline_application',
       'delete_account',
@@ -889,6 +908,119 @@ await test('editing a meetup keeps it approved', async () => {
   const [row] = await run('select moderation_status from public.listings where id = $1', [unmoderated]);
   assert.equal(row.moderation_status, 'approved');
 });
+
+console.log('\nWhen meetups end');
+
+/** Alice's meetup with Bob invited, so it has a chat, and Grace still waiting for an answer. */
+async function meetupWithChat(title) {
+  const [meetup] = await as('alice', () => insertListing({ title }));
+  await as('dave', () => run(`select public.admin_moderate_listing($1, 'approved')`, [meetup.id]));
+  await as('bob', () => run(`select public.swipe_listing($1, 'right')`, [meetup.id]));
+  await as('grace', () => run(`select public.swipe_listing($1, 'right')`, [meetup.id]));
+  const [{ id: request }] = await as('alice', () =>
+    run('select id from public.applications where listing_id = $1 and applicant_id = $2', [meetup.id, users.bob])
+  );
+  await as('alice', () => run('select public.accept_application($1)', [request]));
+  const [{ id: chat }] = await run('select id from public.chats where listing_id = $1', [meetup.id]);
+  return { id: meetup.id, chat };
+}
+
+/** Sets a meetup for another moment, the way only the server can; the database works out the rest. */
+const moveTo = (id, startsAt) => run('update public.listings set starts_at = $2 where id = $1', [id, startsAt]);
+const daysAgo = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+const say = (user, chat, body) =>
+  as(user, () => run('insert into public.messages (chat_id, body) values ($1, $2)', [chat, body]));
+
+let ended;
+let cancelled;
+
+await test("a chat closes three days after the meetup's day and the meetup goes a month later", async () => {
+  // Friday 24 October 2031 at 18:00 in Tallinn, two days before summer time ends there.
+  const [{ id }] = await as('alice', () => insertListing({ title: 'Bowling', starts_at: '2031-10-24T15:00:00Z' }));
+  const local = (column) => `to_char(${column} at time zone 'Europe/Tallinn', 'YYYY-MM-DD HH24:MI')`;
+  const [row] = await run(
+    `select ${local('chat_closes_at')} as closes, ${local('expires_at')} as expires from public.listings where id = $1`,
+    [id]
+  );
+  assert.deepEqual(row, { closes: '2031-10-28 00:00', expires: '2031-11-28 00:00' });
+});
+
+await test('clients change neither those times nor the status', async () => {
+  const [{ id }] = await as('alice', () => insertListing({ title: 'Darts' }));
+  await as('alice', () =>
+    fails(run(`update public.listings set chat_closes_at = 'infinity' where id = $1`, [id]), /permission denied/)
+  );
+  await as('alice', () =>
+    fails(run(`update public.listings set status = 'cancelled' where id = $1`, [id]), /permission denied/)
+  );
+});
+
+await test('members write until the chat closes, then only read', async () => {
+  ended = await meetupWithChat('Escape room');
+  await moveTo(ended.id, daysAgo(1));
+  await say('bob', ended.chat, 'Thanks, that was fun!');
+  await moveTo(ended.id, daysAgo(5));
+  await fails(say('alice', ended.chat, 'Again next week?'), /row-level security/);
+  const messages = await as('bob', () => run('select body from public.messages where chat_id = $1', [ended.chat]));
+  assert.deepEqual(messages, [{ body: 'Thanks, that was fun!' }]);
+});
+
+await test('a cancelled meetup leaves the feed and its chat stays open for three more days', async () => {
+  cancelled = await meetupWithChat('Karaoke');
+  const inFeed = async () => (await as('dave', () => feed())).some((item) => item.id === cancelled.id);
+  assert.equal(await inFeed(), true);
+  const [{ cancel_listing: result }] = await as('alice', () => run('select public.cancel_listing($1)', [cancelled.id]));
+  assert.equal(result, 'cancelled');
+  const [row] = await run(
+    `select status, cancelled_at is not null as dated,
+            chat_closes_at between now() + interval '3 days' and now() + interval '4 days' as closes_in_time
+       from public.listings where id = $1`,
+    [cancelled.id]
+  );
+  assert.deepEqual(row, { status: 'cancelled', dated: true, closes_in_time: true });
+  assert.equal(await inFeed(), false);
+  await say('bob', cancelled.chat, 'Shame! Maybe next time');
+});
+
+await test('nobody joins a cancelled meetup any more', async () => {
+  const [{ id: request }] = await as('alice', () =>
+    run('select id from public.applications where listing_id = $1 and applicant_id = $2', [cancelled.id, users.grace])
+  );
+  await as('alice', () => fails(run('select public.accept_application($1)', [request]), /listing_closed/));
+});
+
+await test('only the organizer cancels, once and before the meetup starts', async () => {
+  await as('bob', () => fails(run('select public.cancel_listing($1)', [cancelled.id]), /not_listing_author/));
+  await as('alice', () => fails(run('select public.cancel_listing($1)', [cancelled.id]), /listing_closed/));
+  await as('alice', () => fails(run('select public.cancel_listing($1)', [ended.id]), /listing_closed/));
+});
+
+await test('a meetup nobody has asked to join is deleted instead', async () => {
+  const [{ id }] = await as('alice', () => insertListing({ title: 'Sauna evening' }));
+  const [{ cancel_listing: result }] = await as('alice', () => run('select public.cancel_listing($1)', [id]));
+  assert.equal(result, 'deleted');
+  assert.equal((await run('select id from public.listings where id = $1', [id])).length, 0);
+});
+
+await test("a cancelled meetup's chat closes three days after the day it was cancelled", async () => {
+  await run(`update public.listings set cancelled_at = now() - interval '5 days' where id = $1`, [cancelled.id]);
+  await fails(say('bob', cancelled.chat, 'Anyone still here?'), /row-level security/);
+});
+
+await test('every hour, meetups whose chat closed a month ago go with their chats', async () => {
+  const [job] = await run(`select schedule, command from cron.job where jobname = 'delete-expired-meetups'`);
+  assert.deepEqual(job, { schedule: '0 * * * *', command: 'select private.delete_expired_listings()' });
+  await moveTo(ended.id, daysAgo(40));
+  const [{ delete_expired_listings: deleted }] = await run(job.command);
+  assert.equal(deleted, 1);
+  assert.equal((await run('select id from public.listings where id = $1', [ended.id])).length, 0);
+  assert.equal((await run('select id from public.chats where id = $1', [ended.chat])).length, 0);
+  assert.equal((await run('select id from public.listings where id = $1', [cancelled.id])).length, 1);
+});
+
+await test('people cannot delete expired meetups themselves', () =>
+  as('alice', () => fails(run('select private.delete_expired_listings()'), /permission denied/))
+);
 
 console.log('\nDeleting an account');
 
@@ -962,10 +1094,35 @@ await test('reports keep their copy of what a deleted account wrote', async () =
   assert.deepEqual(report, { target_user_id: null, body: 'Bye, losers' });
 });
 
-await test("an organizer's deleted account takes their meetups and chats along", async () => {
+await test("an organizer's deleted account takes along the meetups nobody else is in", async () => {
+  // Jack, the only one in Ivy's meetup, deleted his account above.
   await as('ivy', () => run('select public.delete_account()'));
   assert.equal((await run('select id from public.listings where id = $1', [farewell.id])).length, 0);
   assert.equal((await run('select id from public.chats where id = $1', [farewellChat])).length, 0);
+});
+
+await test("an organizer's deleted account cancels the meetups others are in and keeps their chats", async () => {
+  await as('liam', () =>
+    run(`select public.complete_onboarding('Liam', $1::date, '{en}', 'tallinn', 'en')`, [yearsAgo(30)])
+  );
+  const [meetup] = await as('liam', () => insertListing({ title: 'Last ping-pong' }));
+  await as('dave', () => run(`select public.admin_moderate_listing($1, 'approved')`, [meetup.id]));
+  await as('bob', () => run(`select public.swipe_listing($1, 'right')`, [meetup.id]));
+  const [{ id: request }] = await as('liam', () =>
+    run('select id from public.applications where listing_id = $1', [meetup.id])
+  );
+  await as('liam', () => run('select public.accept_application($1)', [request]));
+  const [{ id: chat }] = await run('select id from public.chats where listing_id = $1', [meetup.id]);
+  await say('liam', chat, 'Sorry, I have to move away');
+
+  await as('liam', () => run('select public.delete_account()'));
+  const [row] = await as('bob', () => run('select author_id, status from public.listings where id = $1', [meetup.id]));
+  assert.deepEqual(row, { author_id: null, status: 'cancelled' });
+  const messages = await as('bob', () =>
+    run('select sender_id, body from public.messages where chat_id = $1', [chat])
+  );
+  assert.deepEqual(messages, [{ sender_id: null, body: 'Sorry, I have to move away' }]);
+  await say('bob', chat, 'Good luck!');
 });
 
 console.log('\nBanned addresses');

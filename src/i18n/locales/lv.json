@@ -53,6 +53,7 @@
     "title": "Tikšanās",
     "mine": "Manas tikšanās",
     "requests": "Mani pieteikumi",
+    "past": "Pagājušās",
     "spotsLeft": "brīvas vietas: {{left}}",
     "hostedBy": "rīko {{name}}",
     "status": {
@@ -65,7 +66,8 @@
       "waiting": "Gaida atbildi",
       "invited": "Tevi uzaicināja!",
       "declined": "Ne šoreiz",
-      "noSpots": "Brīvu vietu nav"
+      "noSpots": "Brīvu vietu nav",
+      "past": "Beigusies"
     },
     "reviewHintLabel": "Kas notiks tālāk",
     "reviewHint": "Parasti tas aizņem pāris minūtes, pēc tam tikšanās parādīsies plūsmā.",
@@ -74,6 +76,12 @@
     "withdrawTitle": "Atsaukt pieteikumu?",
     "withdrawBody": "Uz šo tikšanos vairs nevarēsi pieteikties.",
     "withdrawConfirm": "Atsaukt",
+    "cancel": "Atcelt",
+    "cancelTitle": "Atcelt tikšanos?",
+    "cancelBody": "Tikšanās pazudīs no plūsmas, un dalībnieki un tie, kas gaida atbildi, redzēs, ka tā ir atcelta. Čats paliks atvērts vēl 3 dienas, pēc tam pāries arhīvā.",
+    "cancelBodyEmpty": "Vēl neviens nav pieteicies, tāpēc tikšanās vienkārši tiks dzēsta.",
+    "cancelConfirm": "Atcelt tikšanos",
+    "cancelKeep": "Neatcelt",
     "mineEmpty": "Šeit parādīsies tikšanās, ko izveidosi.",
     "requestsEmpty": "Šeit parādīsies tikšanās, uz kurām pieteiksies.",
     "loadError": "Neizdevās ielādēt tikšanās. Pārbaudi interneta savienojumu un mēģini vēlreiz.",
@@ -126,6 +134,9 @@
     "botHello": "Sveiki visiem! Iepazīstieties un norunājiet sīkumus, nekautrējieties. Bez rupjībām un mēstulēm: ziņas pārbauda mākslīgais intelekts.",
     "rules": "Noteikumi",
     "placeholder": "Ziņa",
+    "endedNotice": "Tikšanās ir beigusies. Pēdējā diena, kad šeit var rakstīt: {{date}}.",
+    "cancelledNotice": "Tikšanās ir atcelta. Pēdējā diena, kad šeit var rakstīt: {{date}}.",
+    "archived": "Čats ir arhīvā. Dzēšanas datums: {{date}}.",
     "send": "Sūtīt",
     "sending": "Sūta",
     "delivered": "Piegādāts",
@@ -253,7 +264,7 @@
     "account": "Konts",
     "deleteAccount": "Dzēst kontu",
     "deleteTitle": "Dzēst kontu?",
-    "deleteBody": "Tavs profils, foto un pieteikumi tiks dzēsti. Ziņas paliks čatos, bet bez tava vārda. Tevis rīkotās tikšanās kopā ar čatiem pazudīs visiem. Kontu atjaunot nevarēs.",
+    "deleteBody": "Tavs profils, foto un pieteikumi tiks dzēsti. Ziņas paliks čatos, bet bez tava vārda. Tevis rīkotās tikšanās tiks atceltas, bet dalībniekiem paliks to čati. Kontu atjaunot nevarēs.",
     "deleteConfirm": "Dzēst neatgriezeniski"
   },
   "category": {

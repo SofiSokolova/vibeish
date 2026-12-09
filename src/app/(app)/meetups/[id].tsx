@@ -98,19 +98,24 @@ export default function MeetupScreen() {
   );
 }
 
-/** Where the person stands with a meetup they did not create: a request that went out here, or an earlier one. */
+/**
+ * Where the person stands with a meetup they did not create: a request that went out here, or
+ * an earlier one. `past` says the meetup's day is over.
+ */
 function requestStatus(
   meetup: MeetupDetails,
   sentNow: { withNote: boolean } | null,
+  past: boolean,
   t: ReturnType<typeof useTranslation>['t'],
 ): { text: string; good: boolean } | null {
   if (sentNow) {
     return {
-      text: sentNow.withNote ? t('feed.sentNote', { name: meetup.author.name }) : t('feed.sent'),
+      text: sentNow.withNote ? t('feed.sentNote', { name: meetup.author?.name ?? '' }) : t('feed.sent'),
       good: true,
     };
   }
   if (meetup.cancelled) return { text: t('meetups.status.cancelled'), good: false };
+  if (past) return { text: t('meetups.status.past'), good: false };
   switch (meetup.request) {
     case ApplicationStatus.Pending:
       return { text: t('feed.sent'), good: true };
@@ -169,7 +174,9 @@ function MeetupDetailsView({ meetup, userId }: { meetup: MeetupDetails; userId: 
     else router.replace(FEED);
   }
 
-  const status = requestStatus(meetup, sentNow, t);
+  const now = new Date();
+  const past = meetup.startsAt < new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const status = requestStatus(meetup, sentNow, past, t);
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
@@ -281,7 +288,7 @@ function MeetupDetailsView({ meetup, userId }: { meetup: MeetupDetails; userId: 
 
       {noteOpen ? (
         <RequestNoteSheet
-          organizer={meetup.author.name}
+          organizer={meetup.author?.name ?? ''}
           onSend={sendRequest}
           onClose={() => setNoteOpen(false)}
         />
@@ -324,6 +331,20 @@ function Organizer({ meetup }: { meetup: MeetupDetails }) {
   const theme = useTheme();
   const fx = useEffects();
   const { author } = meetup;
+
+  // An organizer who deleted the account has no name or photo left, only a muted label.
+  if (!author) {
+    const name = t('chat.deletedAccount');
+    return (
+      <View accessible aria-label={t('meetup.organizer', { name })} style={styles.organizer}>
+        <Avatar path={null} name="" size={44} tint={fx.author} />
+        <ThemedText numberOfLines={1} style={[styles.organizerName, { color: theme.textSecondary }]}>
+          {name}
+        </ThemedText>
+      </View>
+    );
+  }
+
   const level = author.level === null ? null : skillLevelInfo(author.level);
   const label = [t('meetup.organizer', { name: author.name }), level ? t(`skillLevel.${level.slug}.title`) : null]
     .filter(Boolean)

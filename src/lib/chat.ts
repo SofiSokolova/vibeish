@@ -1,6 +1,7 @@
 import { CATEGORIES, type CategorySlug } from '@/constants/categories';
 import { CITIES, type CitySlug } from '@/constants/cities';
 import type { Database } from '@/lib/database.types';
+import { ListingStatus } from '@/lib/meetups';
 import { supabase } from '@/lib/supabase';
 
 type MessageRow = Database['public']['Tables']['messages']['Row'];
@@ -63,6 +64,14 @@ export type ChatData = {
     timeTbd: boolean;
     placeName: string;
     city: CitySlug | null;
+    cancelled: boolean;
+    /**
+     * From then on the chat can only be read: three days after the end of the meetup's day,
+     * or of the day it was cancelled.
+     */
+    chatClosesAt: Date;
+    /** When the meetup is deleted together with its chat, a month after the chat closes. */
+    expiresAt: Date;
   };
   /** The organizer first, then everyone else in the order they joined. */
   members: ChatMember[];
@@ -123,7 +132,7 @@ export async function loadChat(listingId: string): Promise<ChatData | typeof NO_
     const [listing, chat] = await Promise.all([
       supabase
         .from('listings')
-        .select('id, category, title, starts_at, time_tbd, place_name, city')
+        .select('id, category, title, starts_at, time_tbd, place_name, city, status, chat_closes_at, expires_at')
         .eq('id', listingId)
         .maybeSingle(),
       supabase.from('chats').select('id, created_at').eq('listing_id', listingId).maybeSingle(),
@@ -166,6 +175,9 @@ export async function loadChat(listingId: string): Promise<ChatData | typeof NO_
         timeTbd: meetup.time_tbd,
         placeName: meetup.place_name,
         city: CITIES.find((item) => item.slug === meetup.city)?.slug ?? null,
+        cancelled: meetup.status === ListingStatus.Cancelled,
+        chatClosesAt: new Date(meetup.chat_closes_at),
+        expiresAt: new Date(meetup.expires_at),
       },
       members,
       messages,

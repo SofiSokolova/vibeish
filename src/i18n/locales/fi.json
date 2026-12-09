@@ -53,6 +53,7 @@
     "title": "Tapaamiset",
     "mine": "Omat tapaamiset",
     "requests": "Omat pyynnöt",
+    "past": "Menneet",
     "spotsLeft": "vapaita paikkoja: {{left}}",
     "hostedBy": "järjestäjä: {{name}}",
     "status": {
@@ -65,7 +66,8 @@
       "waiting": "Odottaa vastausta",
       "invited": "Sinut kutsuttiin!",
       "declined": "Ei tällä kertaa",
-      "noSpots": "Ei vapaita paikkoja"
+      "noSpots": "Ei vapaita paikkoja",
+      "past": "Ohi"
     },
     "reviewHintLabel": "Mitä seuraavaksi",
     "reviewHint": "Yleensä se kestää pari minuuttia, sitten tapaaminen näkyy syötteessä.",
@@ -74,6 +76,12 @@
     "withdrawTitle": "Perutko pyynnön?",
     "withdrawBody": "Tähän tapaamiseen et voi enää pyytää päästä mukaan.",
     "withdrawConfirm": "Peru",
+    "cancel": "Peru",
+    "cancelTitle": "Perutko tapaamisen?",
+    "cancelBody": "Tapaaminen poistuu syötteestä, ja ryhmäläiset sekä vastausta odottavat näkevät, että se on peruttu. Chat pysyy auki vielä 3 päivää ja siirtyy sitten arkistoon.",
+    "cancelBodyEmpty": "Kukaan ei ole vielä pyytänyt mukaan, joten tapaaminen yksinkertaisesti poistetaan.",
+    "cancelConfirm": "Peru tapaaminen",
+    "cancelKeep": "Älä peru",
     "mineEmpty": "Täällä näkyvät tapaamiset, jotka luot.",
     "requestsEmpty": "Täällä näkyvät tapaamiset, joihin pyydät päästä mukaan.",
     "loadError": "Tapaamisia ei voitu ladata. Tarkista internetyhteys ja yritä uudelleen.",
@@ -126,6 +134,9 @@
     "botHello": "Hei kaikki! Tutustukaa ja sopikaa yksityiskohdista, älkää ujostelko. Ei töykeyttä eikä roskapostia: tekoäly tarkistaa viestit.",
     "rules": "Säännöt",
     "placeholder": "Viesti",
+    "endedNotice": "Tapaaminen on ohi. Tänne voi kirjoittaa {{date}} asti.",
+    "cancelledNotice": "Tapaaminen on peruttu. Tänne voi kirjoittaa {{date}} asti.",
+    "archived": "Chat on arkistossa, ja se poistetaan {{date}}.",
     "send": "Lähetä",
     "sending": "Lähetetään",
     "delivered": "Toimitettu",
@@ -253,7 +264,7 @@
     "account": "Tili",
     "deleteAccount": "Poista tili",
     "deleteTitle": "Poistetaanko tili?",
-    "deleteBody": "Profiilisi, kuvasi ja pyyntösi poistetaan. Viestisi jäävät chatteihin ilman nimeäsi. Järjestämäsi tapaamiset ja niiden chatit katoavat kaikilta. Tiliä ei voi palauttaa.",
+    "deleteBody": "Profiilisi, kuvasi ja pyyntösi poistetaan. Viestisi jäävät chatteihin ilman nimeäsi. Järjestämäsi tapaamiset perutaan, mutta osallistujille jäävät niiden chatit. Tiliä ei voi palauttaa.",
     "deleteConfirm": "Poista pysyvästi"
   },
   "category": {
