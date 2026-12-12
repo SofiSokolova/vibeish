@@ -14,6 +14,7 @@ An app and website for finding friends through shared activities. People swipe t
 
 ## Conventions
 
+- English is the project's language: code, comments, specs, documentation, lint rules and commit messages are written in English. Only the app's own texts are translated, in the locale files.
 - Every user-facing string goes through `t()`. Keys live in `src/i18n/locales/*.json`; `en.json` is the source of truth and defines the TypeScript types for `t()`. After adding or changing keys, update all six locales (en, et, ru, uk, fi, lv) and run `npm run i18n:check`.
 - Address users informally in every language, and keep Russian and Ukrainian texts gender-neutral: avoid past-tense verbs that describe the user, because their form depends on gender.
 - Avoid em dashes in UI texts: rephrase with a comma, a colon or two sentences instead.
@@ -55,6 +56,12 @@ An app and website for finding friends through shared activities. People swipe t
 - No nested ternaries: use `if`/`else`, a `switch`, a lookup object or a small component with early returns. New values come from arrays through `map`, `filter` and `find`; `for...of` is for leaving early, awaiting in order or filling a `Map`; `for...in` is not used.
 - Components are function declarations, type-only imports say `type`, and imports are grouped (packages, then `@/`, then relative paths), sorted and free of cycles. Values that never change are UPPER_CASE (`MAX_FACES`), components and `as const` objects PascalCase, everything else camelCase.
 
+## Specs
+
+- `openspec/specs` ([OpenSpec](https://github.com/Fission-AI/OpenSpec); the CLI comes from `npm install -g @fission-ai/openspec`) is the one current description of how the app works: behavior only, each requirement one SHALL statement with WHEN/THEN scenarios. `openspec/config.yaml` passes these rules to the agent.
+- Each task is an OpenSpec change (`/openspec-propose`) whose spec covers only what the task adds, changes or removes. When the task is committed, `/openspec-archive-change` merges that spec into `openspec/specs` and moves the change to `openspec/changes/archive` in the same commit, so the archive is the history of finished tasks.
+- A change's proposal, design and tasks are plans, so they stay out of git like every plan (AGENTS.md), and so does a change until it is archived.
+
 ## Database
 
 - Every schema change is a new migration in `supabase/migrations` (`YYYYMMDDHHMMSS_name.sql`). Once a migration has been applied to a real Supabase project, never edit it; add a new one.
@@ -74,4 +81,5 @@ An app and website for finding friends through shared activities. People swipe t
 - `npx expo start`: dev server (press `w` for web, or scan the QR code with Expo Go on Android)
 - `npm run typecheck`, `npx expo lint`, `npm run i18n:check`: run all three before calling a task done
 - `npm run db:test`: run after any change in `supabase/migrations`
+- `openspec validate --all`: check the specs and the open changes
 - `npm run db:start`, `npm run db:stop`, `npm run db:reset`: the local Supabase in Docker for trying things out

@@ -1,0 +1,27 @@
+schema: spec-driven
+
+# Keep OpenSpec's skills in this repository (.claude/skills), not in the home folder.
+skillsScope: project
+
+context: |
+  Write every artifact in English.
+  openspec/specs is the one current description of how the app works: behavior only,
+  with no plans, roadmap, rationale or implementation details.
+  Each task is a change whose spec describes only what that task adds, changes or removes.
+  A change is archived in the same commit as its code, which merges its spec into
+  openspec/specs, so the archive is the history of finished tasks.
+
+rules:
+  specs:
+    - Describe what a person sees and can do, and what the app guarantees, never how it is built.
+    - Each requirement is one SHALL statement followed by scenarios that read WHEN the person does something or a condition holds, THEN what the app does.
+    - Name screens, buttons and messages as the English locale (src/i18n/locales/en.json) shows them.
+    - Give scenarios for the cases that change the outcome, such as a blocked person, a full, cancelled or past meetup, or a deleted account, not only the usual path.
+  tasks:
+    - New user-facing texts go into all six locales.
+    - End with npm run typecheck, npx expo lint and npm run i18n:check, plus npm run db:test when supabase/migrations changes.
+
+operations:
+  archive:
+    guidance:
+      - Archive a change only when its work is being committed, after the checks pass, and put the archive in that commit.
