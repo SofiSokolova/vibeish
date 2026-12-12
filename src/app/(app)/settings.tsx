@@ -3,6 +3,7 @@ import { Children, isValidElement, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { BlockedDialog } from '@/components/block-dialog';
 import { Button } from '@/components/button';
 import { CityChips, OTHER_CITY, OtherCityField, type CityChoice } from '@/components/city-picker';
 import { CommunityRules } from '@/components/community-rules';
@@ -26,6 +27,7 @@ import { setThemePreference, THEME_PREFERENCES, ThemePreference, useThemePrefere
 const OpenDialog = {
   Language: 'language',
   City: 'city',
+  Blocked: 'blocked',
   Rules: 'rules',
   DeleteAccount: 'deleteAccount',
 } as const;
@@ -33,8 +35,8 @@ type OpenDialog = (typeof OpenDialog)[keyof typeof OpenDialog];
 
 /**
  * Settings, as in the design: the account's email, the app's language and the city, the
- * theme, the community rules, and deleting the account after a confirmation. Signing out
- * stays pinned at the bottom with the version.
+ * theme, the people the person blocked, the community rules, and deleting the account after a
+ * confirmation. Signing out stays pinned at the bottom with the version.
  */
 export default function SettingsScreen() {
   const { t, i18n } = useTranslation();
@@ -104,6 +106,7 @@ export default function SettingsScreen() {
         </SettingsGroup>
 
         <SettingsGroup title={t('settings.safety')}>
+          <SettingsRow label={t('settings.blocked')} onPress={() => setOpen(OpenDialog.Blocked)} />
           <SettingsRow label={t('settings.rules')} onPress={() => setOpen(OpenDialog.Rules)} />
         </SettingsGroup>
 
@@ -115,6 +118,7 @@ export default function SettingsScreen() {
       <LanguageDialog visible={open === OpenDialog.Language} onClose={close} />
       {/* Mounted only while open, so it starts from the saved city every time. */}
       {open === OpenDialog.City && profile ? <CityDialog profile={profile} onClose={close} /> : null}
+      {open === OpenDialog.Blocked ? <BlockedDialog onClose={close} /> : null}
       <Dialog visible={open === OpenDialog.Rules} title={t('settings.rules')} closeLabel={t('common.done')} onClose={close}>
         <CommunityRules />
       </Dialog>

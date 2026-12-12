@@ -30,6 +30,7 @@ import {
   type Person,
 } from '@/lib/meetups';
 import { useMyProfile } from '@/lib/my-profile';
+import { useBlockVersion } from '@/lib/people';
 
 /** How many faces the group's line shows. */
 const MAX_FACES = 4;
@@ -60,7 +61,8 @@ type Loaded = {
 
 /**
  * The requests to join one of the person's meetups: who is in the group so far, and each
- * request with the person's level, languages and note, to invite or decline.
+ * request with the person's level, languages and note, to invite or decline. A request opens
+ * the person's profile.
  */
 export default function MeetupRequestsScreen() {
   const { t } = useTranslation();
@@ -75,6 +77,9 @@ export default function MeetupRequestsScreen() {
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   const [busy, setBusy] = useState<{ requestId: string; invite: boolean } | null>(null);
   const [errors, setErrors] = useState<Record<string, AnswerErrorKey>>({});
+  // Blocking someone from their profile cancels their request or their place in the group, so
+  // the screen loads again after a block or an unblock.
+  const blockVersion = useBlockVersion();
 
   useEffect(() => {
     if (!userId || !id) return;
@@ -91,7 +96,7 @@ export default function MeetupRequestsScreen() {
     return () => {
       current = false;
     };
-  }, [userId, id, attempt]);
+  }, [userId, id, attempt, blockVersion]);
 
   const data = loaded && loaded.userId === userId && loaded.id === id ? loaded.meetup : null;
 
@@ -305,7 +310,11 @@ function ApplicantCard({ applicant, category, answer, full, busy, error, onAnswe
           opacity: answer === Answer.Declined ? fx.meetups.faded : 1,
         },
       ]}>
-      <View style={styles.person}>
+      <Pressable
+        role="link"
+        accessibilityHint={t('person.open', { name: applicant.name })}
+        onPress={() => router.push({ pathname: '/people/[id]', params: { id: applicant.userId } })}
+        style={({ pressed }) => [styles.person, pressed && styles.pressed]}>
         <Avatar path={applicant.avatarPath} name={applicant.name} size={44} tint={faceTint} />
         <View style={styles.personText}>
           <ThemedText style={styles.name}>{applicant.name}</ThemedText>
@@ -325,7 +334,8 @@ function ApplicantCard({ applicant, category, answer, full, busy, error, onAnswe
             ) : null}
           </View>
         </View>
-      </View>
+        <Icon name={ICONS.more} color={theme.textSecondary} size={20} />
+      </Pressable>
 
       {applicant.note ? (
         <ThemedText style={[styles.note, { backgroundColor: fx.meetups.note }]}>

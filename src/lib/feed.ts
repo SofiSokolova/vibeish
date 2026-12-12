@@ -34,6 +34,7 @@ export type FeedItem = {
   /** The price in euros, or about what each person chips in when the cost is split. */
   costEur: number | null;
   author: {
+    id: string;
     name: string;
     avatarPath: string | null;
     /** The author's own level in this hobby, or null when they give none. */
@@ -168,6 +169,7 @@ export async function loadFeed(city: CitySlug): Promise<FeedItem[] | null> {
           costType,
           costEur: row.cost_eur ?? null,
           author: {
+            id: row.author_id,
             name: author.display_name,
             avatarPath: author.avatar_path,
             level: levels.get(`${row.author_id}|${row.category}`) ?? null,

@@ -145,7 +145,79 @@
     "hiddenWithReason": "Moderācija paslēpa ziņu: {{reason}}",
     "deletedAccount": "Dzēsts konts",
     "notYet": "Čats atvērsies, kad rīkotājs uzaicinās pirmo cilvēku.",
-    "loadError": "Neizdevās ielādēt čatu. Pārbaudi interneta savienojumu un mēģini vēlreiz."
+    "loadError": "Neizdevās ielādēt čatu. Pārbaudi interneta savienojumu un mēģini vēlreiz.",
+    "messageMenu": "Darbības ar ziņu",
+    "reportMessage": "Ziņot par ziņu",
+    "blockedMessage": "Ziņa no bloķēta lietotāja",
+    "show": "Rādīt",
+    "hide": "Paslēpt",
+    "showBlocked": "Rādīt ziņu no bloķēta lietotāja",
+    "hideBlocked": "Paslēpt ziņu no bloķēta lietotāja"
+  },
+  "person": {
+    "about": "Par sevi",
+    "report": "Ziņot",
+    "block": "Bloķēt",
+    "unblock": "Atbloķēt",
+    "unavailable": "Šis profils nav pieejams.",
+    "loadError": "Neizdevās ielādēt profilu. Pārbaudi interneta savienojumu un mēģini vēlreiz.",
+    "open": "Profils: {{name}}"
+  },
+  "report": {
+    "title": {
+      "meetup": "Ziņot par problēmu",
+      "message": "Ziņot par ziņu",
+      "person": "Ziņot par lietotāju"
+    },
+    "reasonsLabel": "Kas nav kārtībā",
+    "reasons": {
+      "spam": "Surogātpasts vai reklāma",
+      "harassment": "Apvainojumi vai vajāšana",
+      "inappropriate": "Nepiemērots saturs",
+      "scam": "Krāpšana",
+      "safety": "Drauds drošībai",
+      "other": "Cits"
+    },
+    "details": "Sīkāk",
+    "detailsPlaceholder": "Kas notika? Vari arī nerakstīt",
+    "anonymous": "Visi ziņojumi paliek anonīmi.",
+    "send": "Sūtīt",
+    "sent": {
+      "title": "Ziņojums nosūtīts",
+      "meetup": "Paldies! Moderatori pārbaudīs tikšanos un rīkosies, ja tā pārkāpj noteikumus.",
+      "message": "Paldies! Moderatori pārbaudīs ziņu un rīkosies, ja tā pārkāpj noteikumus.",
+      "person": "Paldies! Moderatori izskatīs situāciju un rīkosies, ja noteikumi ir pārkāpti."
+    },
+    "block": {
+      "meetup": "Bloķēt rīkotāju",
+      "message": "Bloķēt autoru",
+      "person": "Bloķēt"
+    }
+  },
+  "block": {
+    "title": "Bloķēt šo cilvēku?",
+    "feed": "Jūs vairs neredzēsiet viens otra tikšanās plūsmā.",
+    "messages": "Kopīgajos čatos šī cilvēka ziņas būs sakļautas.",
+    "requests": "Jūsu savstarpējie pieteikumi uz gaidāmajām tikšanās reizēm tiks atcelti.",
+    "silent": "{{name}} nesaņems paziņojumu. Atbloķēt vari iestatījumos.",
+    "confirm": "Bloķēt"
+  },
+  "unblock": {
+    "title": "Atbloķēt šo cilvēku?",
+    "confirm": "Atbloķēt"
+  },
+  "blocked": {
+    "title": "Bloķētie lietotāji",
+    "hint": "Jūs neredzat viens otra tikšanās plūsmā, un viņu ziņas kopīgajos čatos ir sakļautas.",
+    "empty": "Šeit ir tukšs: tu nevienu nebloķē.",
+    "unblock": "Atbloķēt",
+    "unblockPerson": "Atbloķēt: {{name}}",
+    "loadError": "Neizdevās ielādēt sarakstu. Pārbaudi interneta savienojumu un mēģini vēlreiz."
+  },
+  "joinWarning": {
+    "title": "Šajā grupā ir tevis bloķēts lietotājs",
+    "body": "Ja tevi uzaicinās, viņa ziņas čatā būs sakļautas, bet tavas ziņas viņš redzēs.",
+    "continue": "Turpināt"
   },
   "create": {
     "title": "Jauna tikšanās",
@@ -258,6 +330,7 @@
     },
     "safety": "Drošība",
     "rules": "Kopienas noteikumi",
+    "blocked": "Bloķētie lietotāji",
     "signOut": "Iziet",
     "version": "Vibeish {{version}}",
     "saveCity": "Saglabāt",

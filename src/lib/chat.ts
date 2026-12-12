@@ -79,6 +79,8 @@ export type ChatData = {
   messages: ChatMessage[];
   /** Names of people who left the chat but whose messages stay in it. */
   formerNames: Map<string, string>;
+  /** The people the signed-in person blocked, whose messages the chat collapses. */
+  blockedIds: ReadonlySet<string>;
 };
 
 /** What loadChat() gives when the meetup has no chat the person is in, such as before anyone was invited. */
@@ -123,8 +125,20 @@ export async function loadMembers(chatId: string): Promise<ChatMember[] | null> 
   }
 }
 
+/** The people the signed-in person blocked. Null when they could not be loaded. */
+export async function loadBlockedIds(): Promise<ReadonlySet<string> | null> {
+  try {
+    // The access rules give only the person's own blocks.
+    const { data, error } = await supabase.from('blocks').select('blocked_id');
+    if (error) return null;
+    return new Set(data.map((row) => row.blocked_id));
+  } catch {
+    return null;
+  }
+}
+
 /**
- * The chat of a meetup with its people and latest messages. NO_CHAT when there is none the
+ * The chat of a meetup with its people, its latest messages and whom the person blocked. NO_CHAT when there is none the
  * person is in, null when it could not be loaded.
  */
 export async function loadChat(listingId: string): Promise<ChatData | typeof NO_CHAT | null> {
@@ -141,7 +155,7 @@ export async function loadChat(listingId: string): Promise<ChatData | typeof NO_
     if (!listing.data || !chat.data) return NO_CHAT;
     const meetup = listing.data;
 
-    const [members, recent] = await Promise.all([
+    const [members, recent, blockedIds] = await Promise.all([
       loadMembers(chat.data.id),
       supabase
         .from('messages')
@@ -149,8 +163,9 @@ export async function loadChat(listingId: string): Promise<ChatData | typeof NO_
         .eq('chat_id', chat.data.id)
         .order('created_at', { ascending: false })
         .limit(MESSAGE_LIMIT),
+      loadBlockedIds(),
     ]);
-    if (!members || recent.error) return null;
+    if (!members || recent.error || !blockedIds) return null;
     const messages = recent.data.map(toMessage).reverse();
 
     // People who left the chat keep their names on what they wrote.
@@ -182,6 +197,7 @@ export async function loadChat(listingId: string): Promise<ChatData | typeof NO_
       members,
       messages,
       formerNames,
+      blockedIds,
     };
   } catch {
     return null;

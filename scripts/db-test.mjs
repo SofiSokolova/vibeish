@@ -97,6 +97,9 @@ const users = {
   kate: '00000000-0000-4000-8000-000000000015', // banned, then deletes the account
   kate2: '00000000-0000-4000-8000-000000000016', // Kate signing up again after that
   liam: '00000000-0000-4000-8000-000000000017', // organizes a meetup with Bob in it, then deletes the account
+  mia: '00000000-0000-4000-8000-000000000018', // blocks Noah
+  noah: '00000000-0000-4000-8000-000000000019', // blocked by Mia
+  olive: '00000000-0000-4000-8000-00000000001a', // has both of them in her meetups
 };
 
 // Kadriorg park, about 2 km from the centre of Tallinn.
@@ -742,19 +745,19 @@ await test('withdrawing frees the spot and leaves the chat', async () => {
 
 console.log('\nSafety');
 
-await test('blocked people disappear from each other', async () => {
+await test("a block hides the other person's meetups but not their profile", async () => {
+  const seen = async () =>
+    (await as('carol', () => run('select id from public.listings where id = $1', [listing.id]))).length;
+  assert.equal(await seen(), 1);
   await as('alice', () => run('insert into public.blocks (blocked_id) values ($1)', [users.carol]));
-  const listingsSeenByCarol = await as('carol', () =>
-    run('select id from public.listings where author_id = $1', [users.alice])
-  );
-  assert.equal(listingsSeenByCarol.length, 0);
+  assert.equal(await seen(), 0);
   assert.equal(
     (await as('carol', () => run('select id from public.profiles where id = $1', [users.alice]))).length,
-    0
+    1
   );
   assert.equal(
     (await as('alice', () => run('select id from public.profiles where id = $1', [users.carol]))).length,
-    0
+    1
   );
 });
 
@@ -818,14 +821,12 @@ await test('banned users cannot add photos', () =>
   as('erin', () => fails(addPhoto(photo('erin')), /row-level security/))
 );
 
-await test('signed-in people see photos unless one of the two blocked the other', async () => {
-  const seen = (user) => as(user, () => run(`select name from storage.objects where bucket_id = 'avatars'`));
-  assert.deepEqual(
-    (await seen('bob')).map((row) => row.name),
-    [photo('alice')]
-  );
+await test('signed-in people see photos, across a block too', async () => {
+  const seen = async (user) =>
+    (await as(user, () => run(`select name from storage.objects where bucket_id = 'avatars'`))).map((row) => row.name);
+  assert.deepEqual(await seen('bob'), [photo('alice')]);
   // Alice blocked Carol in the safety tests above.
-  assert.equal((await seen('carol')).length, 0);
+  assert.deepEqual(await seen('carol'), [photo('alice')]);
   assert.equal((await asAnon(() => run('select name from storage.objects'))).length, 0);
 });
 
@@ -880,6 +881,7 @@ await test('the API schema holds only the security definer functions the app cal
       'admin_hide_message',
       'admin_moderate_listing',
       'admin_unban_user',
+      'blocked_in_group',
       'cancel_listing',
       'complete_onboarding',
       'decline_application',
@@ -1171,6 +1173,198 @@ await test('Gmail addresses match without dots, other addresses keep them', asyn
 await test('people cannot read banned addresses', () =>
   as('alice', () => fails(run('select email_hash from private.banned_emails'), /permission denied/))
 );
+
+console.log('\nBlocks');
+
+/** A meetup the organizer creates, with the given people asking to join with a note and the accepted ones. */
+async function meetupOf(organizer, title, notes, accepted = []) {
+  const [meetup] = await as(organizer, () => insertListing({ title, group_max: 4 }));
+  await as('dave', () => run(`select public.admin_moderate_listing($1, 'approved')`, [meetup.id]));
+  for (const [user, note] of Object.entries(notes)) {
+    await as(user, () => run(`select public.swipe_listing($1, 'right', $2)`, [meetup.id, note]));
+  }
+  for (const user of accepted) {
+    const [{ id: request }] = await as(organizer, () =>
+      run('select id from public.applications where listing_id = $1 and applicant_id = $2', [meetup.id, users[user]])
+    );
+    await as(organizer, () => run('select public.accept_application($1)', [request]));
+  }
+  const [chat] = await run('select id from public.chats where listing_id = $1', [meetup.id]);
+  return { id: meetup.id, chat: chat?.id };
+}
+
+const requestStatus = async (meetup, user) =>
+  (
+    await run('select status from public.applications where listing_id = $1 and applicant_id = $2', [
+      meetup.id,
+      users[user],
+    ])
+  )[0].status;
+const inChat = async (meetup, user) =>
+  (await run('select 1 from public.chat_members where chat_id = $1 and user_id = $2', [meetup.chat, users[user]]))
+    .length === 1;
+const spotsTaken = async (meetup) =>
+  (await run('select accepted_count from public.listings where id = $1', [meetup.id]))[0].accepted_count;
+const sees = async (user, meetup) =>
+  (await as(user, () => run('select id from public.listings where id = $1', [meetup.id]))).length === 1;
+const requestsWith = async (user, other) =>
+  (await as(user, () => run('select public.requests_with($1) as has', [users[other]])))[0].has;
+
+let miaGoing; // Mia's upcoming meetup with Noah and Olive invited
+let miaWaiting; // Mia's upcoming meetup where Noah waits for an answer
+let miaPast; // Mia's past meetup with Noah and Olive in it
+let noahGoing; // Noah's upcoming meetup with Mia invited
+let noahWaiting; // Noah's upcoming meetup where Mia waits for an answer
+let noahPast; // Noah's past meetup with Mia in it
+let oliveGoing; // Olive's upcoming meetup with Noah invited
+
+await test("people meet in each other's meetups before a block", async () => {
+  for (const name of ['mia', 'noah', 'olive']) {
+    const displayName = name[0].toUpperCase() + name.slice(1);
+    await as(name, () =>
+      run(`select public.complete_onboarding($1, $2::date, '{en}', 'tallinn', 'en')`, [displayName, yearsAgo(30)])
+    );
+  }
+  miaGoing = await meetupOf('mia', 'Padel on Saturday', { noah: 'Can I bring a racket?', olive: '' }, ['noah', 'olive']);
+  miaWaiting = await meetupOf('mia', 'Chess at the library', { noah: 'You will lose anyway' });
+  miaPast = await meetupOf('mia', 'Bowling last week', { noah: 'See you there', olive: '' }, ['noah', 'olive']);
+  noahGoing = await meetupOf('noah', 'Climbing at the gym', { mia: 'Count me in' }, ['mia']);
+  noahWaiting = await meetupOf('noah', 'Karaoke night', { mia: '' });
+  noahPast = await meetupOf('noah', 'Ping pong yesterday', { mia: '' }, ['mia']);
+  oliveGoing = await meetupOf('olive', 'Board games at Olive', { noah: 'Hi from Noah' }, ['noah']);
+  await moveTo(miaPast.id, daysAgo(1));
+  await moveTo(noahPast.id, daysAgo(1));
+  assert.equal(await requestsWith('mia', 'noah'), true);
+  assert.equal(await requestsWith('noah', 'mia'), true);
+});
+
+await test('a block cancels the requests between the two for upcoming meetups', async () => {
+  await as('mia', () => run('insert into public.blocks (blocked_id) values ($1)', [users.noah]));
+  // Noah's requests to Mia's upcoming meetups are declined, and his spot frees up.
+  assert.equal(await requestStatus(miaGoing, 'noah'), 'declined');
+  assert.equal(await requestStatus(miaWaiting, 'noah'), 'declined');
+  assert.equal(await spotsTaken(miaGoing), 1);
+  assert.equal(await inChat(miaGoing, 'noah'), false);
+  assert.equal(await inChat(miaGoing, 'olive'), true);
+  // Mia's own requests to Noah's upcoming meetups are withdrawn.
+  assert.equal(await requestStatus(noahGoing, 'mia'), 'withdrawn');
+  assert.equal(await requestStatus(noahWaiting, 'mia'), 'withdrawn');
+  assert.equal(await spotsTaken(noahGoing), 0);
+  assert.equal(await inChat(noahGoing, 'mia'), false);
+  // Past meetups and other people's meetups stay as they were.
+  assert.equal(await requestStatus(miaPast, 'noah'), 'accepted');
+  assert.equal(await requestStatus(noahPast, 'mia'), 'accepted');
+  assert.equal(await inChat(miaPast, 'noah'), true);
+  assert.equal(await inChat(noahPast, 'mia'), true);
+  assert.equal(await requestStatus(oliveGoing, 'noah'), 'accepted');
+  // Only requests for upcoming meetups count, and none are left.
+  assert.equal(await requestsWith('mia', 'noah'), false);
+  assert.equal(await requestsWith('noah', 'mia'), false);
+});
+
+await test("people still see each other's profile, hobbies and photo across a block", async () => {
+  await as('noah', () => run(`insert into public.user_interests (category, skill_level) values ('chess', 2)`));
+  await as('noah', () => addPhoto(photo('noah')));
+  assert.equal((await as('mia', () => run('select id from public.profiles where id = $1', [users.noah]))).length, 1);
+  assert.equal((await as('noah', () => run('select id from public.profiles where id = $1', [users.mia]))).length, 1);
+  assert.deepEqual(
+    await as('mia', () =>
+      run('select category, skill_level from public.user_interests where user_id = $1', [users.noah])
+    ),
+    [{ category: 'chess', skill_level: 2 }]
+  );
+  assert.equal(
+    (await as('mia', () => run('select name from storage.objects where name = $1', [photo('noah')]))).length,
+    1
+  );
+});
+
+await test("meetups either of them asked to join stay, the other's new ones are hidden", async () => {
+  for (const meetup of [miaPast, noahPast, noahGoing, noahWaiting]) {
+    assert.equal(await sees('mia', meetup), true);
+  }
+  for (const meetup of [miaGoing, miaWaiting, miaPast]) {
+    assert.equal(await sees('noah', meetup), true);
+  }
+  const [noahLater] = await as('noah', () => insertListing({ title: 'Running after the block' }));
+  const [miaLater] = await as('mia', () => insertListing({ title: 'Yoga after the block' }));
+  await as('dave', () => run(`select public.admin_moderate_listing($1, 'approved')`, [noahLater.id]));
+  await as('dave', () => run(`select public.admin_moderate_listing($1, 'approved')`, [miaLater.id]));
+  assert.equal(await sees('mia', noahLater), false);
+  assert.equal(await sees('noah', miaLater), false);
+  const feedIds = async (user) => (await as(user, () => feed())).map((row) => row.id);
+  const oliveFeed = await feedIds('olive');
+  assert.ok(oliveFeed.includes(noahLater.id) && oliveFeed.includes(miaLater.id));
+  assert.ok(!(await feedIds('mia')).includes(noahLater.id));
+  assert.ok(!(await feedIds('noah')).includes(miaLater.id));
+});
+
+await test('both still read the chat of a past meetup they shared', async () => {
+  await say('noah', miaPast.chat, 'Thanks for the game');
+  await say('olive', miaPast.chat, 'Same time next week?');
+  const read = async (user) =>
+    (
+      await as(user, () => run('select body from public.messages where chat_id = $1 order by created_at', [miaPast.chat]))
+    ).map((row) => row.body);
+  assert.deepEqual(await read('mia'), ['Thanks for the game', 'Same time next week?']);
+  assert.deepEqual(await read('noah'), ['Thanks for the game', 'Same time next week?']);
+});
+
+await test('unread counts skip messages from someone the reader blocked', async () => {
+  const unread = async (user) =>
+    (await as(user, () => run('select listing_id, unread from public.chat_unread_counts()'))).find(
+      (row) => row.listing_id === miaPast.id
+    )?.unread;
+  assert.equal(await unread('mia'), 1);
+  assert.equal(await unread('noah'), 1);
+  assert.equal(await unread('olive'), 1);
+});
+
+await test('the join warning knows only about invited people the caller blocked', async () => {
+  const blockedInGroup = async (user, meetup) =>
+    (await as(user, () => run('select public.blocked_in_group($1) as blocked', [meetup.id])))[0].blocked;
+  assert.equal(await blockedInGroup('mia', oliveGoing), true);
+  assert.equal(await blockedInGroup('olive', oliveGoing), false);
+  const oliveWaiting = await meetupOf('olive', 'Darts with Noah waiting', { noah: '' });
+  assert.equal(await blockedInGroup('mia', oliveWaiting), false);
+  const oliveWithMia = await meetupOf('olive', 'Swimming with Mia', { mia: '' }, ['mia']);
+  assert.equal(await blockedInGroup('noah', oliveWithMia), false);
+});
+
+await test("a report about a person keeps their notes to the reporter's meetups", async () => {
+  await as('mia', () =>
+    run(`insert into public.reports (target_user_id, reason) values ($1, 'harassment')`, [users.noah])
+  );
+  const [report] = await run(
+    `select target_snapshot from public.reports
+      where reporter_id = $1 and target_user_id = $2 and target_snapshot ->> 'type' = 'profile'`,
+    [users.mia, users.noah]
+  );
+  assert.equal(report.target_snapshot.display_name, 'Noah');
+  assert.deepEqual(
+    report.target_snapshot.notes.map((note) => [note.listing_title, note.note]),
+    [
+      ['Padel on Saturday', 'Can I bring a racket?'],
+      ['Chess at the library', 'You will lose anyway'],
+      ['Bowling last week', 'See you there'],
+    ]
+  );
+});
+
+await test('a message from someone the reporter blocked can still be reported', async () => {
+  const [{ id: message }] = await as('noah', () =>
+    run(`insert into public.messages (chat_id, body) values ($1, 'Nobody likes you') returning id`, [miaPast.chat])
+  );
+  await as('mia', () =>
+    run(`insert into public.reports (target_message_id, reason) values ($1, 'harassment')`, [message])
+  );
+  const [report] = await run('select target_user_id, target_snapshot from public.reports where target_message_id = $1', [
+    message,
+  ]);
+  assert.equal(report.target_user_id, users.noah);
+  assert.equal(report.target_snapshot.type, 'message');
+  assert.equal(report.target_snapshot.body, 'Nobody likes you');
+});
 
 console.log('\nConsistency with the app');
 

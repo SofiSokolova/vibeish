@@ -1,5 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, type PressableProps } from 'react-native';
 
+import { Icon, type IconName } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useEffects, useTheme } from '@/hooks/use-theme';
@@ -7,18 +8,21 @@ import { useEffects, useTheme } from '@/hooks/use-theme';
 /**
  * `primary` for the main action of a screen, `accent` for one in the neon gradient (such as
  * publishing a meetup), `secondary` for others, `danger` for one that destroys something (such
- * as deleting the account), `link` for quiet text actions.
+ * as deleting the account), `dangerFilled` for confirming such a step in a sheet, like blocking
+ * someone, `link` for quiet text actions.
  */
-type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'danger' | 'link';
+export type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'danger' | 'dangerFilled' | 'link';
 
 type ButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   title: string;
   variant?: ButtonVariant;
+  /** An icon before the title, in the title's color. */
+  icon?: IconName;
   /** Shows a spinner and ignores presses while an action is running. */
   loading?: boolean;
 };
 
-export function Button({ title, variant = 'primary', loading = false, disabled, ...props }: ButtonProps) {
+export function Button({ title, variant = 'primary', icon, loading = false, disabled, ...props }: ButtonProps) {
   const theme = useTheme();
   const fx = useEffects();
   const inactive = Boolean(disabled) || loading;
@@ -29,6 +33,7 @@ export function Button({ title, variant = 'primary', loading = false, disabled, 
     accent: 'transparent',
     secondary: fx.glass,
     danger: fx.glass,
+    dangerFilled: theme.danger,
     link: 'transparent',
   };
   const colors: Record<ButtonVariant, string> = {
@@ -36,6 +41,7 @@ export function Button({ title, variant = 'primary', loading = false, disabled, 
     accent: fx.create.icon,
     secondary: theme.text,
     danger: theme.danger,
+    dangerFilled: theme.background,
     link: theme.textSecondary,
   };
   const background = backgrounds[variant];
@@ -61,11 +67,18 @@ export function Button({ title, variant = 'primary', loading = false, disabled, 
       {loading ? (
         <ActivityIndicator color={color} />
       ) : (
-        <ThemedText
-          type={variant === 'link' ? 'small' : 'default'}
-          style={[{ color }, variant === 'link' && styles.linkText, variant === 'accent' && styles.accentText]}>
-          {title}
-        </ThemedText>
+        <>
+          {icon ? <Icon name={icon} color={color} size={18} /> : null}
+          <ThemedText
+            type={variant === 'link' ? 'small' : 'default'}
+            style={[
+              { color },
+              variant === 'link' && styles.linkText,
+              (variant === 'accent' || variant === 'dangerFilled') && styles.accentText,
+            ]}>
+            {title}
+          </ThemedText>
+        </>
       )}
     </Pressable>
   );
@@ -77,6 +90,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.four,
     borderRadius: Spacing.three,
+    flexDirection: 'row',
+    gap: Spacing.two,
     alignItems: 'center',
     justifyContent: 'center',
   },

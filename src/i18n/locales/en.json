@@ -145,7 +145,79 @@
     "hiddenWithReason": "Hidden by moderation: {{reason}}",
     "deletedAccount": "Deleted account",
     "notYet": "The chat opens once the organizer invites the first person.",
-    "loadError": "Couldn't load the chat. Check your internet connection and try again."
+    "loadError": "Couldn't load the chat. Check your internet connection and try again.",
+    "messageMenu": "Message actions",
+    "reportMessage": "Report message",
+    "blockedMessage": "Message from a blocked user",
+    "show": "Show",
+    "hide": "Hide",
+    "showBlocked": "Show the message from a blocked user",
+    "hideBlocked": "Hide the message from a blocked user"
+  },
+  "person": {
+    "about": "About",
+    "report": "Report",
+    "block": "Block",
+    "unblock": "Unblock",
+    "unavailable": "This profile isn't available.",
+    "loadError": "Couldn't load the profile. Check your internet connection and try again.",
+    "open": "Profile: {{name}}"
+  },
+  "report": {
+    "title": {
+      "meetup": "Report a problem",
+      "message": "Report message",
+      "person": "Report user"
+    },
+    "reasonsLabel": "What's wrong",
+    "reasons": {
+      "spam": "Spam or advertising",
+      "harassment": "Insults or harassment",
+      "inappropriate": "Inappropriate content",
+      "scam": "Scam",
+      "safety": "Safety threat",
+      "other": "Other"
+    },
+    "details": "Details",
+    "detailsPlaceholder": "What happened? You can leave this empty",
+    "anonymous": "All reports stay anonymous.",
+    "send": "Send",
+    "sent": {
+      "title": "Report sent",
+      "meetup": "Thanks! Moderators will check the meetup and take action if it breaks the rules.",
+      "message": "Thanks! Moderators will check the message and take action if it breaks the rules.",
+      "person": "Thanks! Moderators will look into it and take action if the rules were broken."
+    },
+    "block": {
+      "meetup": "Block organizer",
+      "message": "Block author",
+      "person": "Block"
+    }
+  },
+  "block": {
+    "title": "Block this person?",
+    "feed": "You won't see each other's meetups in the feed anymore.",
+    "messages": "Their messages in chats you share will be collapsed.",
+    "requests": "Requests between you for upcoming meetups will be cancelled.",
+    "silent": "{{name}} won't be notified. You can unblock them in settings.",
+    "confirm": "Block"
+  },
+  "unblock": {
+    "title": "Unblock this person?",
+    "confirm": "Unblock"
+  },
+  "blocked": {
+    "title": "Blocked users",
+    "hint": "You don't see each other's meetups in the feed, and their messages in chats you share are collapsed.",
+    "empty": "Nothing here: you haven't blocked anyone.",
+    "unblock": "Unblock",
+    "unblockPerson": "Unblock {{name}}",
+    "loadError": "Couldn't load the list. Check your internet connection and try again."
+  },
+  "joinWarning": {
+    "title": "Someone you blocked is in this group",
+    "body": "If you're invited, their messages in the chat will be collapsed, but they will see yours.",
+    "continue": "Continue"
   },
   "create": {
     "title": "New meetup",
@@ -258,6 +330,7 @@
     },
     "safety": "Safety",
     "rules": "Community rules",
+    "blocked": "Blocked users",
     "signOut": "Sign out",
     "version": "Vibeish {{version}}",
     "saveCity": "Save",

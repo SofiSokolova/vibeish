@@ -1,16 +1,19 @@
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { router, useIsFocused, useLocalSearchParams, type Href } from 'expo-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
 import { BackButton } from '@/components/back-button';
+import { JoinWarning } from '@/components/block-dialog';
 import { Button } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
 import { LocationBlock } from '@/components/location-block';
+import { ReportDialog } from '@/components/report-dialog';
 import { RequestNoteSheet } from '@/components/request-note-sheet';
+import { RoundButton } from '@/components/round-button';
 import { Screen } from '@/components/screen';
 import { SectionHeader } from '@/components/section-header';
 import { SkillLevelDots } from '@/components/skill-level-dots';
@@ -24,6 +27,7 @@ import { useEffects, useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
 import { CostType, formatEuros, rememberSwipe, saveSwipe, SwipeDirection } from '@/lib/feed';
 import { ApplicationStatus, loadMeetup, MISSING_MEETUP, type MeetupDetails } from '@/lib/meetups';
+import { isBlockedInGroup, useBlockChanges } from '@/lib/people';
 
 // Typed by hand: on Windows, Expo Router's typed routes list (app)/index as `/index` instead of `/`.
 const FEED = '/' as Href;
@@ -39,7 +43,8 @@ type Loaded = {
 /**
  * A meetup on its own screen, opened from the feed's «Details»: the hobby, who it is for and
  * the organizer on top, then what it is about, when, how many people, the cost, the languages
- * and where. At the bottom NAH skips it and VIBE asks to join with a note.
+ * and where. At the bottom NAH skips it and VIBE asks to join with a note. The header reports a
+ * problem with the meetup, and the organizer opens their profile.
  */
 export default function MeetupScreen() {
   const { t } = useTranslation();
@@ -137,8 +142,23 @@ function MeetupDetailsView({ meetup, userId }: { meetup: MeetupDetails; userId: 
   const insets = useSafeAreaInsets();
   const locale = i18n.language;
   const [noteOpen, setNoteOpen] = useState(false);
+  const [warningOpen, setWarningOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [sentNow, setSentNow] = useState<{ withNote: boolean } | null>(null);
+  const checking = useRef(false);
+  const focused = useIsFocused();
+  const blockedNow = useBlockChanges(userId);
   const sides = { paddingLeft: insets.left + 20, paddingRight: insets.right + 20 };
+  const { author } = meetup;
+  const organizerBlocked = author ? (blockedNow(author.id) ?? author.blocked) : false;
+  // Blocked here or from the organizer's profile: the person can no longer join, so an upcoming
+  // meetup's screen leaves for the feed once it is in front again. A past meetup's stays.
+  const blockedJustNow = author !== null && blockedNow(author.id) === true;
+  const upcoming = meetup.startsAt > new Date();
+
+  useEffect(() => {
+    if (blockedJustNow && upcoming && focused) router.dismissTo(FEED);
+  }, [blockedJustNow, upcoming, focused]);
 
   const level = meetup.forLevel === null ? null : skillLevelInfo(meetup.forLevel);
   // The hobby is written in the level's colour, which always comes with the dots.
@@ -166,6 +186,16 @@ function MeetupDetailsView({ meetup, userId }: { meetup: MeetupDetails; userId: 
     return null;
   }
 
+  /** VIBE: first a warning when someone the person blocked is in the group, then the note. */
+  async function respond() {
+    if (checking.current) return;
+    checking.current = true;
+    const blockedInGroup = await isBlockedInGroup(meetup.id);
+    checking.current = false;
+    if (blockedInGroup) setWarningOpen(true);
+    else setNoteOpen(true);
+  }
+
   function skip() {
     rememberSwipe(userId, meetup.id);
     // A skip that is not saved only brings the meetup back to the feed next time.
@@ -188,7 +218,12 @@ function MeetupDetailsView({ meetup, userId }: { meetup: MeetupDetails; userId: 
             { paddingTop: insets.top + Spacing.three, backgroundImage: fx.card.header, borderBottomColor: fx.meetups.highlight },
           ]}>
           <View style={[styles.column, styles.heroContent]}>
-            <BackButton />
+            <View style={styles.heroTop}>
+              <BackButton />
+              {meetup.own ? null : (
+                <RoundButton icon={ICONS.warning} label={t('report.title.meetup')} onPress={() => setReporting(true)} />
+              )}
+            </View>
             <View style={styles.heroRow}>
               <HobbyPicture meetup={meetup} />
               <View style={styles.hobby}>
@@ -271,7 +306,7 @@ function MeetupDetailsView({ meetup, userId }: { meetup: MeetupDetails; userId: 
                 <Pressable
                   role="button"
                   aria-label={t('meetup.respond')}
-                  onPress={() => setNoteOpen(true)}
+                  onPress={() => void respond()}
                   style={({ pressed }) => [
                     styles.vibe,
                     { backgroundImage: fx.vibe.background, borderColor: fx.vibe.border, boxShadow: fx.vibe.shadow },
@@ -293,6 +328,21 @@ function MeetupDetailsView({ meetup, userId }: { meetup: MeetupDetails; userId: 
           onClose={() => setNoteOpen(false)}
         />
       ) : null}
+      <JoinWarning
+        visible={warningOpen}
+        onContinue={() => {
+          setWarningOpen(false);
+          setNoteOpen(true);
+        }}
+        onClose={() => setWarningOpen(false)}
+      />
+      <ReportDialog
+        target={reporting ? { kind: 'meetup', listingId: meetup.id } : null}
+        blockOffer={
+          author && !organizerBlocked ? { userId: author.id, name: author.name, avatarPath: author.avatarPath } : null
+        }
+        onClose={() => setReporting(false)}
+      />
     </View>
   );
 }
@@ -350,14 +400,19 @@ function Organizer({ meetup }: { meetup: MeetupDetails }) {
     .filter(Boolean)
     .join(', ');
 
+  // Opens the organizer's profile, or the person's own for their own meetup.
   return (
-    <View accessible aria-label={label} style={styles.organizer}>
+    <Pressable
+      role="link"
+      aria-label={label}
+      onPress={() => router.push({ pathname: '/people/[id]', params: { id: author.id } })}
+      style={({ pressed }) => [styles.organizer, pressed && styles.pressed]}>
       <Avatar path={author.avatarPath} name={author.name} size={44} tint={fx.author} />
       <ThemedText numberOfLines={1} style={styles.organizerName}>
         {author.name}
       </ThemedText>
       {level ? <SkillLevelDots level={level.value} color={theme[level.color]} /> : null}
-    </View>
+    </Pressable>
   );
 }
 
@@ -409,6 +464,11 @@ const styles = StyleSheet.create({
   },
   heroContent: {
     gap: 14,
+  },
+  heroTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   heroRow: {
     flexDirection: 'row',

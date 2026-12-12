@@ -12,15 +12,18 @@ import {
   TextInput,
   View,
   type ScrollViewInstance,
+  type ViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AnchoredPopover, type AnchorRect } from '@/components/anchored-popover';
 import { BackButton } from '@/components/back-button';
 import { Button } from '@/components/button';
 import { CommunityRules } from '@/components/community-rules';
 import { Dialog } from '@/components/dialog';
 import { FieldError } from '@/components/form-controls';
 import { Icon } from '@/components/icon';
+import { ReportDialog } from '@/components/report-dialog';
 import { RoundButton } from '@/components/round-button';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
@@ -44,6 +47,7 @@ import {
   type ChatMessage,
 } from '@/lib/chat';
 import { formatDay, formatWhen } from '@/lib/feed';
+import { useBlockChanges } from '@/lib/people';
 
 /** The longest message, as the database allows. */
 const MESSAGE_MAX_LENGTH = 2000;
@@ -62,7 +66,9 @@ type Pending = { key: string; body: string };
 /**
  * A meetup's chat, as in the design: the meetup on top, when and where it is, the bot's
  * greeting and everyone's messages, and the field to write at the bottom. Messages arrive
- * live, and the ticks on your own light up once someone else has read them.
+ * live, and the ticks on your own light up once someone else has read them. Names open
+ * profiles, a long press on someone else's message reports it, and messages from people the
+ * person blocked stay collapsed until shown.
  */
 export default function ChatScreen() {
   const { t } = useTranslation();
@@ -133,6 +139,12 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<SendErrorKey | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
+  // The message whose menu is open, and the one being reported.
+  const [menu, setMenu] = useState<{ message: ChatMessage; anchor: AnchorRect } | null>(null);
+  const [reporting, setReporting] = useState<ChatMessage | null>(null);
+  // Collapsed messages shown on this visit; they fold again the next time the chat opens.
+  const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
+  const blockedNow = useBlockChanges(userId);
   const [now] = useState(() => new Date());
   const { chatId, listing } = chat;
   const [closed, setClosed] = useState(() => now >= listing.chatClosesAt);
@@ -199,6 +211,25 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
     if (senderId === null) return t('chat.deletedAccount');
     return members.find((member) => member.userId === senderId)?.name ?? chat.formerNames.get(senderId) ?? '';
   };
+  // A block or an unblock made since the chat opened, here or on a profile, counts at once.
+  const isBlocked = (senderId: string | null) =>
+    senderId !== null && (blockedNow(senderId) ?? chat.blockedIds.has(senderId));
+  const toggle = (messageId: string) =>
+    setRevealed((current) => {
+      const next = new Set(current);
+      if (!next.delete(messageId)) next.add(messageId);
+      return next;
+    });
+  const openProfile = (senderId: string) => router.push({ pathname: '/people/[id]', params: { id: senderId } });
+  const reportedSender = reporting?.senderId ?? null;
+  const blockOffer =
+    reportedSender && !isBlocked(reportedSender)
+      ? {
+          userId: reportedSender,
+          name: nameOf(reportedSender),
+          avatarPath: members.find((member) => member.userId === reportedSender)?.avatarPath ?? null,
+        }
+      : null;
   const statusOf = (message: ChatMessage) =>
     members.some(
       (member) =>
@@ -270,15 +301,28 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
           <BotGreeting time={formatTime(chat.createdAt, now, locale)} onRules={() => setRulesOpen(true)} />
           {messages.map((message) => {
             const mine = message.senderId === userId;
+            const { senderId } = message;
+            // Messages from someone the person blocked show only their time, shown or not.
+            const blocked = !mine && isBlocked(senderId);
+            const name = mine || blocked ? null : nameOf(senderId);
+            const time = formatTime(message.createdAt, now, locale);
+            // A deleted account's name opens nothing.
+            const onName = senderId && name ? () => openProfile(senderId) : undefined;
+            if (blocked && !revealed.has(message.id)) {
+              return <CollapsedMessage key={message.id} time={time} onShow={() => toggle(message.id)} />;
+            }
             return (
               <MessageBubble
                 key={message.id}
                 message={message}
                 mine={mine}
-                name={mine ? null : nameOf(message.senderId)}
-                nameColor={colorOf(message.senderId)}
-                time={formatTime(message.createdAt, now, locale)}
+                name={name}
+                nameColor={colorOf(senderId)}
+                time={time}
                 status={mine ? statusOf(message) : null}
+                onName={onName}
+                onMenu={mine ? undefined : (anchor) => setMenu({ message, anchor })}
+                onHide={blocked ? () => toggle(message.id) : undefined}
               />
             );
           })}
@@ -359,6 +403,26 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
       <Dialog visible={rulesOpen} title={t('settings.rules')} closeLabel={t('common.done')} onClose={() => setRulesOpen(false)}>
         <CommunityRules />
       </Dialog>
+
+      <AnchoredPopover visible={menu !== null} anchor={menu?.anchor ?? null} onClose={() => setMenu(null)}>
+        <View role="menu" aria-label={t('chat.messageMenu')}>
+          <Pressable
+            role="menuitem"
+            onPress={() => {
+              setReporting(menu?.message ?? null);
+              setMenu(null);
+            }}
+            style={({ pressed }) => [styles.menuItem, pressed && styles.pressed]}>
+            <Icon name={ICONS.report} color={theme.text} size={18} />
+            <ThemedText style={styles.menuText}>{t('chat.reportMessage')}</ThemedText>
+          </Pressable>
+        </View>
+      </AnchoredPopover>
+      <ReportDialog
+        target={reporting ? { kind: 'message', messageId: reporting.id } : null}
+        blockOffer={blockOffer}
+        onClose={() => setReporting(null)}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -415,6 +479,39 @@ function BotGreeting({ time, onRules }: { time: string; onRules: () => void }) {
   );
 }
 
+/** The name and time over a message; the name opens the sender's profile. */
+function MessageMeta({
+  name,
+  nameColor,
+  time,
+  onName,
+}: {
+  name: string | null;
+  nameColor: string;
+  time: string;
+  onName?: () => void;
+}) {
+  const { t } = useTranslation();
+  const fx = useEffects();
+  let nameText: ReactNode = null;
+  if (name && onName) {
+    nameText = (
+      <ThemedText role="link" aria-label={t('person.open', { name })} onPress={onName} style={[styles.name, { color: nameColor }]}>
+        {name}
+      </ThemedText>
+    );
+  } else if (name) {
+    nameText = <ThemedText style={[styles.name, { color: nameColor }]}>{name}</ThemedText>;
+  }
+
+  return (
+    <View style={styles.meta}>
+      {nameText}
+      {time ? <ThemedText style={[styles.time, { color: fx.chat.time }]}>{time}</ThemedText> : null}
+    </View>
+  );
+}
+
 type MessageBubbleProps = {
   message: ChatMessage;
   mine: boolean;
@@ -424,24 +521,60 @@ type MessageBubbleProps = {
   time: string;
   /** The ticks on your own messages. */
   status: MessageStatus | null;
+  /** Opens the sender's profile from their name. */
+  onName?: () => void;
+  /** A long press opens the message's menu next to the bubble. */
+  onMenu?: (anchor: AnchorRect) => void;
+  /** Folds a shown message from someone the person blocked back into its placeholder. */
+  onHide?: () => void;
 };
 
-function MessageBubble({ message, mine, name, nameColor, time, status }: MessageBubbleProps) {
+function MessageBubble({ message, mine, name, nameColor, time, status, onName, onMenu, onHide }: MessageBubbleProps) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const fx = useEffects();
+  const bubble = useRef<ViewInstance>(null);
   const statusLabels = {
     [MessageStatus.Sending]: t('chat.sending'),
     [MessageStatus.Delivered]: t('chat.delivered'),
     [MessageStatus.Read]: t('chat.read'),
   };
 
+  function openMenu() {
+    bubble.current?.measureInWindow((x, y, width, height) => onMenu?.({ x, y, width, height }));
+  }
+
+  if (onHide) {
+    // A message from someone the person blocked, shown for now.
+    return (
+      <View role="listitem" style={[styles.item, styles.theirs]}>
+        <MessageMeta name={name} nameColor={nameColor} time={time} onName={onName} />
+        <Pressable
+          ref={bubble}
+          onLongPress={onMenu ? openMenu : undefined}
+          style={[styles.collapsed, styles.theirsBubble, { borderColor: fx.chat.other.border }]}>
+          <ThemedText themeColor="textSecondary" style={styles.body}>
+            {message.body}
+          </ThemedText>
+          <BlockedLabel />
+          <ThemedText
+            role="button"
+            aria-label={t('chat.hideBlocked')}
+            onPress={onHide}
+            style={[styles.toggle, { color: theme.picked }]}>
+            {t('chat.hide')}
+          </ThemedText>
+        </Pressable>
+      </View>
+    );
+  }
+
   return (
     <View role="listitem" style={[styles.item, mine ? styles.mine : styles.theirs, status === MessageStatus.Sending && styles.sending]}>
-      <View style={styles.meta}>
-        {name ? <ThemedText style={[styles.name, { color: nameColor }]}>{name}</ThemedText> : null}
-        {time ? <ThemedText style={[styles.time, { color: fx.chat.time }]}>{time}</ThemedText> : null}
-      </View>
-      <View
+      <MessageMeta name={name} nameColor={nameColor} time={time} onName={onName} />
+      <Pressable
+        ref={bubble}
+        onLongPress={onMenu ? openMenu : undefined}
         style={[
           styles.bubble,
           mine
@@ -458,12 +591,55 @@ function MessageBubble({ message, mine, name, nameColor, time, status }: Message
             />
           </View>
         ) : null}
-      </View>
+      </Pressable>
       {message.hidden ? (
         <ThemedText themeColor="danger" style={styles.hiddenNote}>
           {message.hiddenReason ? t('chat.hiddenWithReason', { reason: message.hiddenReason }) : t('chat.hidden')}
         </ThemedText>
       ) : null}
+    </View>
+  );
+}
+
+/** The line that marks a message from someone the person blocked. */
+function BlockedLabel() {
+  const { t } = useTranslation();
+  const theme = useTheme();
+
+  return (
+    <View style={styles.blockedLabel}>
+      <Icon name={ICONS.blocked} color={theme.textSecondary} size={14} />
+      <ThemedText themeColor="textSecondary" style={styles.blockedText}>
+        {t('chat.blockedMessage')}
+      </ThemedText>
+    </View>
+  );
+}
+
+/** A message from someone the person blocked, folded into a placeholder until it is shown. */
+function CollapsedMessage({ time, onShow }: { time: string; onShow: () => void }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const fx = useEffects();
+
+  return (
+    <View role="listitem" style={[styles.item, styles.theirs]}>
+      <MessageMeta name={null} nameColor="" time={time} />
+      <Pressable
+        role="button"
+        aria-label={t('chat.showBlocked')}
+        onPress={onShow}
+        style={({ pressed }) => [
+          styles.collapsed,
+          styles.theirsBubble,
+          { borderColor: fx.chat.other.border },
+          pressed && styles.pressed,
+        ]}>
+        <View aria-hidden style={[styles.bar, { backgroundColor: theme.border }]} />
+        <View aria-hidden style={[styles.bar, styles.shortBar, { backgroundColor: theme.border }]} />
+        <BlockedLabel />
+        <ThemedText style={[styles.toggle, { color: theme.picked }]}>{t('chat.show')}</ThemedText>
+      </Pressable>
     </View>
   );
 }
@@ -638,6 +814,50 @@ const styles = StyleSheet.create({
   ticks: {
     marginRight: -4,
     marginBottom: 1,
+  },
+  // A message from someone the person blocked: a dashed outline instead of the bubble.
+  collapsed: {
+    width: 230,
+    maxWidth: '100%',
+    gap: Spacing.two,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+  },
+  bar: {
+    height: 9,
+    borderRadius: 5,
+  },
+  shortBar: {
+    width: '62%',
+  },
+  blockedLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  blockedText: {
+    flexShrink: 1,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  toggle: {
+    alignSelf: 'flex-start',
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: 700,
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 44,
+  },
+  menuText: {
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: 700,
   },
   hiddenNote: {
     paddingHorizontal: 10,

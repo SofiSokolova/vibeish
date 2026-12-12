@@ -135,6 +135,8 @@ export default function CreateScreen() {
       costType: draft.costType,
       costEur: draft.costType === CostType.Free ? null : parseEuros(draft.costText),
       author: {
+        // The preview is the person's own card, which nothing links from.
+        id: 'me',
         name: profile?.displayName ?? '',
         avatarPath: profile?.avatarPath ?? null,
         level: profile?.hobbies[draft.category] ?? null,

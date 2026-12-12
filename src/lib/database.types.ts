@@ -831,6 +831,7 @@ export type Database = {
         Returns: undefined
       }
       admin_unban_user: { Args: { p_user_id: string }; Returns: undefined }
+      blocked_in_group: { Args: { p_listing_id: string }; Returns: boolean }
       cancel_listing: { Args: { p_listing_id: string }; Returns: string }
       chat_unread_counts: {
         Args: Record<PropertyKey, never>
@@ -929,6 +930,7 @@ export type Database = {
         Args: { p_platform: string; p_token: string }
         Returns: undefined
       }
+      requests_with: { Args: { p_other: string }; Returns: boolean }
       swipe_listing: {
         Args: { p_direction: string; p_listing_id: string; p_note?: string }
         Returns: undefined

@@ -129,6 +129,29 @@ export function HobbyPicker({ value, onChange, mode = 'pick', legend = true }: H
   );
 }
 
+/** Someone's hobbies with their levels, only to look at, as on another person's profile. */
+export function HobbyList({ value }: { value: HobbyChoices }) {
+  const { t } = useTranslation();
+
+  return (
+    <View style={styles.chips}>
+      {CATEGORIES.filter(({ slug }) => slug in value).map(({ slug }) => (
+        <HobbyChip
+          key={slug}
+          ref={null}
+          label={t(`category.${slug}`)}
+          picked
+          level={value[slug] ?? null}
+          opensLevels={false}
+          showCheck={false}
+          pressable={false}
+          expanded={false}
+        />
+      ))}
+    </View>
+  );
+}
+
 /** What the level colors mean. Screen readers hear the level in each hobby's name instead. */
 export function SkillLevelLegend() {
   const { t } = useTranslation();
@@ -160,7 +183,8 @@ type HobbyChipProps = {
   /** False for a chip that only shows the hobby. */
   pressable: boolean;
   expanded: boolean;
-  onPress: () => void;
+  /** Needed when the chip is pressable. */
+  onPress?: () => void;
 };
 
 function HobbyChip({ ref, label, picked, level, opensLevels, showCheck, pressable, expanded, onPress }: HobbyChipProps) {

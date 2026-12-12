@@ -145,7 +145,79 @@
     "hiddenWithReason": "Modereerimine peitis sõnumi: {{reason}}",
     "deletedAccount": "Kustutatud konto",
     "notYet": "Vestlus avaneb, kui korraldaja kutsub esimese inimese.",
-    "loadError": "Vestlust ei õnnestunud laadida. Kontrolli internetiühendust ja proovi uuesti."
+    "loadError": "Vestlust ei õnnestunud laadida. Kontrolli internetiühendust ja proovi uuesti.",
+    "messageMenu": "Sõnumi toimingud",
+    "reportMessage": "Teata sõnumist",
+    "blockedMessage": "Sõnum blokeeritud kasutajalt",
+    "show": "Näita",
+    "hide": "Peida",
+    "showBlocked": "Näita blokeeritud kasutaja sõnumit",
+    "hideBlocked": "Peida blokeeritud kasutaja sõnum"
+  },
+  "person": {
+    "about": "Tutvustus",
+    "report": "Teata",
+    "block": "Blokeeri",
+    "unblock": "Eemalda blokeering",
+    "unavailable": "See profiil pole saadaval.",
+    "loadError": "Profiili ei õnnestunud laadida. Kontrolli internetiühendust ja proovi uuesti.",
+    "open": "Profiil: {{name}}"
+  },
+  "report": {
+    "title": {
+      "meetup": "Teata probleemist",
+      "message": "Teata sõnumist",
+      "person": "Teata kasutajast"
+    },
+    "reasonsLabel": "Mis on valesti",
+    "reasons": {
+      "spam": "Rämpspost või reklaam",
+      "harassment": "Solvangud või kiusamine",
+      "inappropriate": "Sobimatu sisu",
+      "scam": "Pettus",
+      "safety": "Oht turvalisusele",
+      "other": "Muu"
+    },
+    "details": "Üksikasjad",
+    "detailsPlaceholder": "Mis juhtus? Võid jätta tühjaks",
+    "anonymous": "Kõik teated jäävad anonüümseks.",
+    "send": "Saada",
+    "sent": {
+      "title": "Teade on saadetud",
+      "meetup": "Aitäh! Moderaatorid vaatavad kohtumise üle ja sekkuvad, kui see rikub reegleid.",
+      "message": "Aitäh! Moderaatorid vaatavad sõnumi üle ja sekkuvad, kui see rikub reegleid.",
+      "person": "Aitäh! Moderaatorid uurivad asja ja sekkuvad, kui reegleid on rikutud."
+    },
+    "block": {
+      "meetup": "Blokeeri korraldaja",
+      "message": "Blokeeri autor",
+      "person": "Blokeeri"
+    }
+  },
+  "block": {
+    "title": "Kas blokeerida see inimene?",
+    "feed": "Te ei näe enam voos teineteise kohtumisi.",
+    "messages": "Tema sõnumid ühistes vestlustes volditakse kokku.",
+    "requests": "Teievahelised soovid tulevastele kohtumistele tühistatakse.",
+    "silent": "{{name}} ei saa sellest teadet. Blokeeringu saad eemaldada seadetes.",
+    "confirm": "Blokeeri"
+  },
+  "unblock": {
+    "title": "Kas eemaldada blokeering?",
+    "confirm": "Eemalda blokeering"
+  },
+  "blocked": {
+    "title": "Blokeeritud kasutajad",
+    "hint": "Te ei näe voos teineteise kohtumisi ja nende sõnumid ühistes vestlustes on kokku volditud.",
+    "empty": "Siin pole kedagi: sa pole kedagi blokeerinud.",
+    "unblock": "Eemalda blokeering",
+    "unblockPerson": "Eemalda blokeering: {{name}}",
+    "loadError": "Nimekirja ei õnnestunud laadida. Kontrolli internetiühendust ja proovi uuesti."
+  },
+  "joinWarning": {
+    "title": "Selles grupis on keegi, kelle oled blokeerinud",
+    "body": "Kui sind kutsutakse, volditakse tema sõnumid vestluses kokku, kuid sinu sõnumeid ta näeb.",
+    "continue": "Jätka"
   },
   "create": {
     "title": "Uus kohtumine",
@@ -258,6 +330,7 @@
     },
     "safety": "Turvalisus",
     "rules": "Kogukonna reeglid",
+    "blocked": "Blokeeritud kasutajad",
     "signOut": "Logi välja",
     "version": "Vibeish {{version}}",
     "saveCity": "Salvesta",

@@ -48,4 +48,14 @@ export const ICONS = {
   send: { ios: 'paperplane.fill', android: 'send', web: 'send' },
   /** Two ticks on a message of your own: delivered, or read once they light up. */
   ticks: { ios: 'checkmark.circle', android: 'done_all', web: 'done_all' },
+  // Reports and blocks.
+  /** Reports a problem with a meetup. */
+  warning: { ios: 'exclamationmark.triangle', android: 'warning', web: 'warning' },
+  /** Blocking someone, and a collapsed message from someone the person blocked. */
+  blocked: { ios: 'nosign', android: 'block', web: 'block' },
+  /** What a block does: meetups leave the feed, messages fold, requests end, nobody is told. */
+  hidden: { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' },
+  collapsed: { ios: 'bubble.left', android: 'chat_bubble_outline', web: 'chat_bubble_outline' },
+  cancelled: { ios: 'xmark.circle', android: 'cancel', web: 'cancel' },
+  silent: { ios: 'bell.slash', android: 'notifications_off', web: 'notifications_off' },
 } satisfies Record<string, IconName>;

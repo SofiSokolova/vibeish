@@ -145,7 +145,79 @@
     "hiddenWithReason": "Moderointi piilotti viestin: {{reason}}",
     "deletedAccount": "Poistettu tili",
     "notYet": "Chat avautuu, kun järjestäjä kutsuu ensimmäisen ihmisen.",
-    "loadError": "Chattia ei voitu ladata. Tarkista internetyhteys ja yritä uudelleen."
+    "loadError": "Chattia ei voitu ladata. Tarkista internetyhteys ja yritä uudelleen.",
+    "messageMenu": "Viestin toiminnot",
+    "reportMessage": "Ilmoita viestistä",
+    "blockedMessage": "Viesti estetyltä käyttäjältä",
+    "show": "Näytä",
+    "hide": "Piilota",
+    "showBlocked": "Näytä estetyn käyttäjän viesti",
+    "hideBlocked": "Piilota estetyn käyttäjän viesti"
+  },
+  "person": {
+    "about": "Esittely",
+    "report": "Ilmoita",
+    "block": "Estä",
+    "unblock": "Poista esto",
+    "unavailable": "Tämä profiili ei ole saatavilla.",
+    "loadError": "Profiilia ei voitu ladata. Tarkista internetyhteys ja yritä uudelleen.",
+    "open": "Profiili: {{name}}"
+  },
+  "report": {
+    "title": {
+      "meetup": "Ilmoita ongelmasta",
+      "message": "Ilmoita viestistä",
+      "person": "Ilmoita käyttäjästä"
+    },
+    "reasonsLabel": "Mikä on vialla",
+    "reasons": {
+      "spam": "Roskapostia tai mainontaa",
+      "harassment": "Loukkauksia tai häirintää",
+      "inappropriate": "Sopimatonta sisältöä",
+      "scam": "Huijaus",
+      "safety": "Uhka turvallisuudelle",
+      "other": "Muu"
+    },
+    "details": "Lisätiedot",
+    "detailsPlaceholder": "Mitä tapahtui? Voit jättää tyhjäksi",
+    "anonymous": "Kaikki ilmoitukset pysyvät nimettöminä.",
+    "send": "Lähetä",
+    "sent": {
+      "title": "Ilmoitus lähetetty",
+      "meetup": "Kiitos! Moderaattorit tarkistavat tapaamisen ja puuttuvat asiaan, jos se rikkoo sääntöjä.",
+      "message": "Kiitos! Moderaattorit tarkistavat viestin ja puuttuvat asiaan, jos se rikkoo sääntöjä.",
+      "person": "Kiitos! Moderaattorit selvittävät asian ja puuttuvat siihen, jos sääntöjä on rikottu."
+    },
+    "block": {
+      "meetup": "Estä järjestäjä",
+      "message": "Estä kirjoittaja",
+      "person": "Estä"
+    }
+  },
+  "block": {
+    "title": "Estetäänkö tämä henkilö?",
+    "feed": "Ette enää näe toistenne tapaamisia syötteessä.",
+    "messages": "Hänen viestinsä yhteisissä chateissa piilotetaan.",
+    "requests": "Välillänne olevat pyynnöt tuleviin tapaamisiin perutaan.",
+    "silent": "{{name}} ei saa ilmoitusta. Voit poistaa eston asetuksissa.",
+    "confirm": "Estä"
+  },
+  "unblock": {
+    "title": "Poistetaanko esto?",
+    "confirm": "Poista esto"
+  },
+  "blocked": {
+    "title": "Estetyt käyttäjät",
+    "hint": "Ette näe toistenne tapaamisia syötteessä, ja heidän viestinsä yhteisissä chateissa on piilotettu.",
+    "empty": "Täällä ei ole ketään: et ole estänyt ketään.",
+    "unblock": "Poista esto",
+    "unblockPerson": "Poista esto: {{name}}",
+    "loadError": "Listaa ei voitu ladata. Tarkista internetyhteys ja yritä uudelleen."
+  },
+  "joinWarning": {
+    "title": "Ryhmässä on joku, jonka olet estänyt",
+    "body": "Jos sinut kutsutaan, hänen viestinsä chatissa piilotetaan, mutta hän näkee sinun viestisi.",
+    "continue": "Jatka"
   },
   "create": {
     "title": "Uusi tapaaminen",
@@ -258,6 +330,7 @@
     },
     "safety": "Turvallisuus",
     "rules": "Yhteisön säännöt",
+    "blocked": "Estetyt käyttäjät",
     "signOut": "Kirjaudu ulos",
     "version": "Vibeish {{version}}",
     "saveCity": "Tallenna",

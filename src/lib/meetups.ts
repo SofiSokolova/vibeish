@@ -378,8 +378,11 @@ export async function answerRequest(requestId: string, invite: boolean): Promise
 
 /** A meetup as its own screen shows it. */
 export type MeetupDetails = Omit<FeedItem, 'author'> & {
-  /** Null once the organizer deleted the account: the meetup stays for the people in it. */
-  author: FeedItem['author'] | null;
+  /**
+   * Null once the organizer deleted the account: the meetup stays for the people in it. The id
+   * opens the organizer's profile, and `blocked` says the person blocked the organizer.
+   */
+  author: (FeedItem['author'] & { blocked: boolean }) | null;
   /** The languages spoken at the meetup, as codes. */
   languages: string[];
   /** The person's own meetup, which they cannot ask to join. */
@@ -403,8 +406,8 @@ export async function loadMeetup(userId: string, id: string): Promise<MeetupDeta
       .eq('id', id)
       .maybeSingle();
     if (error) return null;
-    // An organizer whose profile the person cannot see hides the meetup too, unless the
-    // organizer deleted the account.
+    // An organizer whose profile does not load hides the meetup too, unless the organizer
+    // deleted the account.
     if (!data || (data.author_id !== null && !data.author)) return MISSING_MEETUP;
     const category = categorySlug(data.category);
     const city = CITIES.find((item) => item.slug === data.city)?.slug;
@@ -412,7 +415,7 @@ export async function loadMeetup(userId: string, id: string): Promise<MeetupDeta
     if (!category || !city || !costType) return MISSING_MEETUP;
 
     const authorId = data.author_id;
-    const [interest, request] = await Promise.all([
+    const [interest, request, block] = await Promise.all([
       authorId
         ? supabase
             .from('user_interests')
@@ -422,8 +425,11 @@ export async function loadMeetup(userId: string, id: string): Promise<MeetupDeta
             .maybeSingle()
         : { data: null, error: null },
       supabase.from('applications').select('status').eq('listing_id', id).eq('applicant_id', userId).maybeSingle(),
+      authorId
+        ? supabase.from('blocks').select('blocked_id').eq('blocker_id', userId).eq('blocked_id', authorId).maybeSingle()
+        : { data: null, error: null },
     ]);
-    if (interest.error || request.error) return null;
+    if (interest.error || request.error || block.error) return null;
 
     return {
       id: data.id,
@@ -439,13 +445,16 @@ export async function loadMeetup(userId: string, id: string): Promise<MeetupDeta
       spotsLeft: Math.max(0, data.group_max - data.already_going - data.accepted_count),
       costType,
       costEur: data.cost_eur,
-      author: data.author
-        ? {
-            name: data.author.display_name,
-            avatarPath: data.author.avatar_path,
-            level: toSkillLevel(interest.data?.skill_level),
-          }
-        : null,
+      author:
+        data.author && authorId
+          ? {
+              id: authorId,
+              name: data.author.display_name,
+              avatarPath: data.author.avatar_path,
+              level: toSkillLevel(interest.data?.skill_level),
+              blocked: block.data !== null,
+            }
+          : null,
       languages: data.languages,
       own: data.author_id === userId,
       cancelled: data.status === ListingStatus.Cancelled,

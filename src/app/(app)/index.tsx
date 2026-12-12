@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { JoinWarning } from '@/components/block-dialog';
 import { Button } from '@/components/button';
 import { FeedBackdrop } from '@/components/feed-backdrop';
 import { FeedBottomBar } from '@/components/feed-bottom-bar';
@@ -31,6 +32,7 @@ import {
   type FeedItem,
 } from '@/lib/feed';
 import { useMyProfile } from '@/lib/my-profile';
+import { isBlockedInGroup, useBlockChanges } from '@/lib/people';
 
 /** The feed's two views, switched by the tabs under the header. */
 const FeedView = {
@@ -51,7 +53,9 @@ export default function FeedScreen() {
   const userId = session?.user.id ?? '';
   const { profile } = useMyProfile();
   const isSwiped = useSwiped(userId);
+  const blockedNow = useBlockChanges(userId);
   const deck = useRef<SwipeDeckHandle>(null);
+  const checking = useRef(false);
   const [view, setView] = useState<FeedView>(FeedView.Feed);
   const [menuOpen, setMenuOpen] = useState(false);
   const [now] = useState(() => new Date());
@@ -62,6 +66,8 @@ export default function FeedScreen() {
   const [attempt, setAttempt] = useState(0);
   // The meetup whose note is being written, while the sheet is open.
   const [noteFor, setNoteFor] = useState<FeedItem | null>(null);
+  // The meetup whose group has someone the person blocked, while the warning is open.
+  const [warningFor, setWarningFor] = useState<FeedItem | null>(null);
   const [sent, setSent] = useState<SentRequest | null>(null);
 
   // The person's own city; when theirs is not supported yet, the first in the list, where the app starts.
@@ -84,7 +90,8 @@ export default function FeedScreen() {
   }, [city, attempt]);
 
   const items = loaded?.city === city ? loaded.items : null;
-  const left = (items ?? []).filter((item) => !isSwiped(item.id));
+  // Someone blocked since the feed loaded takes their meetups along.
+  const left = (items ?? []).filter((item) => !isSwiped(item.id) && blockedNow(item.author.id) !== true);
   const shown = left.filter((item) => matchesDate(item.startsAt, date, now));
 
   function handleSwiped(item: FeedItem, direction: SwipeDirection) {
@@ -94,6 +101,16 @@ export default function FeedScreen() {
       // A skip that is not saved only brings the card back next time.
       void saveSwipe(item.id, SwipeDirection.Left);
     }
+  }
+
+  /** A right swipe or VIBE: first a warning when someone the person blocked is in the group, then the note. */
+  async function vibe(item: FeedItem) {
+    if (checking.current) return;
+    checking.current = true;
+    const blockedInGroup = await isBlockedInGroup(item.id);
+    checking.current = false;
+    if (blockedInGroup) setWarningFor(item);
+    else setNoteFor(item);
   }
 
   async function sendRequest(item: FeedItem, note: string) {
@@ -144,7 +161,7 @@ export default function FeedScreen() {
           items={shown}
           now={now}
           sent={sent}
-          onVibe={setNoteFor}
+          onVibe={(item) => void vibe(item)}
           onSwiped={handleSwiped}
           onDetails={(item) => router.push({ pathname: '/meetups/[id]', params: { id: item.id } })}
         />
@@ -208,6 +225,14 @@ export default function FeedScreen() {
           onClose={() => setNoteFor(null)}
         />
       ) : null}
+      <JoinWarning
+        visible={warningFor !== null}
+        onContinue={() => {
+          setNoteFor(warningFor);
+          setWarningFor(null);
+        }}
+        onClose={() => setWarningFor(null)}
+      />
     </View>
   );
 }
