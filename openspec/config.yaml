@@ -18,7 +18,7 @@ rules:
     - Name screens, buttons and messages as the English locale (src/i18n/locales/en.json) shows them.
     - Give scenarios for the cases that change the outcome, such as a blocked person, a full, cancelled or past meetup, or a deleted account, not only the usual path.
   tasks:
-    - New user-facing texts go into all six locales.
+    - New and changed user-facing texts go only into en.json; the other locales are translated in one pass once the app is done, not per task. A task that changes an English text's meaning deletes that key from the other locales, and one that removes a key removes it from every locale.
     - End with npm run typecheck, npx expo lint and npm run i18n:check, plus npm run db:test when supabase/migrations changes.
 
 operations:

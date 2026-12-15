@@ -15,7 +15,7 @@ An app and website for finding friends through shared activities. People swipe t
 ## Conventions
 
 - English is the project's language: code, comments, specs, documentation, lint rules and commit messages are written in English. Only the app's own texts are translated, in the locale files.
-- Every user-facing string goes through `t()`. Keys live in `src/i18n/locales/*.json`; `en.json` is the source of truth and defines the TypeScript types for `t()`. After adding or changing keys, update all six locales (en, et, ru, uk, fi, lv) and run `npm run i18n:check`.
+- Every user-facing string goes through `t()`. Keys live in `src/i18n/locales/*.json`; `en.json` is the source of truth and defines the TypeScript types for `t()`. Until the app is done, new and changed texts go only into `en.json`: the other five locales (et, ru, uk, fi, lv) are translated in one pass at the end and show the English text meanwhile. When an English text changes its meaning, delete its key from the other locales so it counts as untranslated; a key removed from `en.json` is removed everywhere. Run `npm run i18n:check` after changing keys.
 - Address users informally in every language, and keep Russian and Ukrainian texts gender-neutral: avoid past-tense verbs that describe the user, because their form depends on gender.
 - Avoid em dashes in UI texts: rephrase with a comma, a colon or two sentences instead.
 - In UI texts a listing is a meetup (ru «встреча», uk «зустріч»), never a plan.
@@ -79,7 +79,8 @@ An app and website for finding friends through shared activities. People swipe t
 ## Commands
 
 - `npx expo start`: dev server (press `w` for web, or scan the QR code with Expo Go on Android)
-- `npm run typecheck`, `npx expo lint`, `npm run i18n:check`: run all three before calling a task done
+- `npm run typecheck`, `npx expo lint`, `npm run i18n:check`: run all three before calling a task done; the locale check fails on keys `en.json` lacks, empty texts and placeholders that differ from English, and only counts untranslated keys
+- `npm run i18n:check:strict`: the final translation pass, which also requires every key in every locale
 - `npm run db:test`: run after any change in `supabase/migrations`
 - `openspec validate --all`: check the specs and the open changes
 - `npm run db:start`, `npm run db:stop`, `npm run db:reset`: the local Supabase in Docker for trying things out

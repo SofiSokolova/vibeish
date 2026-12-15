@@ -51,6 +51,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "i18n:check": "node ./scripts/check-i18n.js",
+    "i18n:check:strict": "node ./scripts/check-i18n.js --strict",
     "db:test": "node ./scripts/db-test.mjs",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
