@@ -85,6 +85,8 @@ export type ChatData = {
 
 /** What loadChat() gives when the meetup has no chat the person is in, such as before anyone was invited. */
 export const NO_CHAT = 'noChat';
+/** The meetup itself is gone or hidden, such as after a push about a deleted meetup. */
+export const NO_MEETUP = 'noMeetup';
 
 /** A time from the database in milliseconds; JavaScript dates keep only three digits of the fraction. */
 export function timeOf(value: string): number {
@@ -139,9 +141,9 @@ export async function loadBlockedIds(): Promise<ReadonlySet<string> | null> {
 
 /**
  * The chat of a meetup with its people, its latest messages and whom the person blocked. NO_CHAT when there is none the
- * person is in, null when it could not be loaded.
+ * person is in, NO_MEETUP when the meetup is not there, null when it could not be loaded.
  */
-export async function loadChat(listingId: string): Promise<ChatData | typeof NO_CHAT | null> {
+export async function loadChat(listingId: string): Promise<ChatData | typeof NO_CHAT | typeof NO_MEETUP | null> {
   try {
     const [listing, chat] = await Promise.all([
       supabase
@@ -152,7 +154,8 @@ export async function loadChat(listingId: string): Promise<ChatData | typeof NO_
       supabase.from('chats').select('id, created_at').eq('listing_id', listingId).maybeSingle(),
     ]);
     if (listing.error || chat.error) return null;
-    if (!listing.data || !chat.data) return NO_CHAT;
+    if (!listing.data) return NO_MEETUP;
+    if (!chat.data) return NO_CHAT;
     const meetup = listing.data;
 
     const [members, recent, blockedIds] = await Promise.all([

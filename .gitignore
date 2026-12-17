@@ -34,6 +34,9 @@ yarn-error.*
 .env
 .env*.local
 
+# Firebase config for Android pushes: download it from the Firebase console into the project root
+/google-services.json
+
 # typescript
 *.tsbuildinfo
 

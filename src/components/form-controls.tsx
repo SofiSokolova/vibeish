@@ -6,7 +6,7 @@ import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { ICONS } from '@/constants/icons';
 import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { useEffects, useTheme } from '@/hooks/use-theme';
 
 /** A round button with a pencil next to what is picked, which opens the choice again. */
 export function EditButton({ label, onPress }: { label: string; onPress: () => void }) {
@@ -110,6 +110,48 @@ export function CheckRow({
         {checked ? <Icon name={ICONS.check} color={theme.onAccent} size={16} /> : null}
       </View>
       <ThemedText style={styles.checkLabel}>{label}</ThemedText>
+    </Pressable>
+  );
+}
+
+/**
+ * A setting that is on or off, such as a kind of notifications, with its name. The whole row
+ * switches it; `divider` draws a line above every row but the first of a list.
+ */
+export function SwitchRow({
+  label,
+  value,
+  onChange,
+  divider = false,
+}: {
+  label: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+  divider?: boolean;
+}) {
+  const theme = useTheme();
+  const fx = useEffects();
+  return (
+    <Pressable
+      role="switch"
+      aria-checked={value}
+      aria-label={label}
+      onPress={() => onChange(!value)}
+      style={({ pressed }) => [
+        styles.switchRow,
+        divider && { borderTopWidth: 1, borderTopColor: theme.border },
+        pressed && styles.pressed,
+      ]}>
+      <ThemedText style={styles.switchLabel}>{label}</ThemedText>
+      <View style={[styles.track, { backgroundColor: value ? theme.picked : theme.border }]}>
+        <View
+          style={[
+            styles.knob,
+            value ? styles.knobOn : styles.knobOff,
+            { backgroundColor: value ? theme.background : fx.card.meta },
+          ]}
+        />
+      </View>
     </Pressable>
   );
 }
@@ -220,6 +262,36 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     fontWeight: 800,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 50,
+  },
+  switchLabel: {
+    flex: 1,
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: 600,
+  },
+  track: {
+    width: 52,
+    height: 32,
+    borderRadius: 16,
+  },
+  knob: {
+    position: 'absolute',
+    top: 4,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+  },
+  knobOn: {
+    left: 24,
+  },
+  knobOff: {
+    left: 4,
   },
   pressed: {
     opacity: 0.7,

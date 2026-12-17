@@ -78,6 +78,42 @@ const SUPABASE_STAND_IN = `
     returning jobid
   $$;
 
+  -- pg_net: only the queue of requests, since nothing sends them here. PGlite has no
+  -- pg_net either, so its create extension is skipped too.
+  create schema net;
+  create table net.http_request_queue (
+    id bigserial primary key,
+    method text not null,
+    url text not null,
+    headers jsonb,
+    body jsonb,
+    timeout_milliseconds integer
+  );
+  create function net.http_post(
+    url text,
+    body jsonb default '{}'::jsonb,
+    params jsonb default '{}'::jsonb,
+    headers jsonb default '{"Content-Type": "application/json"}'::jsonb,
+    timeout_milliseconds integer default 5000
+  ) returns bigint language sql as $$
+    insert into net.http_request_queue (method, url, headers, body, timeout_milliseconds)
+    values ('POST', url, headers, body, timeout_milliseconds)
+    returning id
+  $$;
+
+  -- Vault: secrets kept as they are, since nothing here needs them encrypted.
+  create schema vault;
+  create table vault.secrets (
+    id uuid primary key default gen_random_uuid(),
+    name text unique,
+    secret text not null
+  );
+  create view vault.decrypted_secrets as select id, name, secret as decrypted_secret from vault.secrets;
+  create function vault.create_secret(new_secret text, new_name text default null, new_description text default '')
+  returns uuid language sql as $$
+    insert into vault.secrets (name, secret) values (new_name, new_secret) returning id
+  $$;
+
   -- Like a project created with "Automatically expose new tables" turned off: new
   -- tables get no privileges until a migration grants them.
 `;
@@ -100,6 +136,13 @@ const users = {
   mia: '00000000-0000-4000-8000-000000000018', // blocks Noah
   noah: '00000000-0000-4000-8000-000000000019', // blocked by Mia
   olive: '00000000-0000-4000-8000-00000000001a', // has both of them in her meetups
+  pat: '00000000-0000-4000-8000-00000000001b', // organizes meetups and gets notified
+  quinn: '00000000-0000-4000-8000-00000000001c', // asks to join them, with a phone
+  ruby: '00000000-0000-4000-8000-00000000001d', // asks to join them, on the web only
+  sam: '00000000-0000-4000-8000-00000000001e', // asks to join them, then deletes the account
+  uma: '00000000-0000-4000-8000-00000000001f', // blocks Vic
+  vic: '00000000-0000-4000-8000-000000000020', // blocked by Uma
+  wes: '00000000-0000-4000-8000-000000000021', // organizes a meetup, then deletes the account
 };
 
 // Kadriorg park, about 2 km from the centre of Tallinn.
@@ -245,8 +288,8 @@ await db.exec(SUPABASE_STAND_IN);
 for (const file of readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort()) {
   try {
     const sql = readFileSync(path.join(migrationsDir, file), 'utf8');
-    // PGlite has no pg_cron; the stand-in above takes its place.
-    await db.exec(sql.replace(/create extension if not exists pg_cron[^;]*;/gi, ''));
+    // PGlite has no pg_cron or pg_net; the stand-ins above take their place.
+    await db.exec(sql.replace(/create extension if not exists (pg_cron|pg_net)[^;]*;/gi, ''));
     console.log(`applied ${file}`);
   } catch (error) {
     console.error(`✗ ${file}: ${error.message}`);
@@ -1364,6 +1407,445 @@ await test('a message from someone the reporter blocked can still be reported', 
   assert.equal(report.target_user_id, users.noah);
   assert.equal(report.target_snapshot.type, 'message');
   assert.equal(report.target_snapshot.body, 'Nobody likes you');
+});
+
+console.log('\nNotifications');
+
+/** Runs fn as the server, the way the Edge Function reaches the database with the secret key. */
+async function asServer(fn) {
+  await db.exec('set role service_role');
+  try {
+    return await fn();
+  } finally {
+    await db.exec('reset role');
+  }
+}
+
+const nameOf = (id) => Object.keys(users).find((name) => users[name] === id);
+const notificationsOf = (user, meetup) =>
+  run(
+    `select id, kind, actor_id, request_count, read_at
+       from public.notifications
+      where user_id = $1 and ($2::uuid is null or listing_id = $2)
+      order by created_at, id`,
+    [users[user], meetup?.id ?? null]
+  );
+const kindsOf = async (user, meetup) => (await notificationsOf(user, meetup)).map((row) => row.kind);
+const queuedFor = (user) =>
+  run('select notification_id, message_id from private.push_queue where user_id = $1 order by id', [users[user]]);
+/** Who waits for a push of which sender's message, as "recipient<-sender", sorted. */
+const queuedMessages = async () =>
+  (
+    await run(
+      `select q.user_id, m.sender_id from private.push_queue q join public.messages m on m.id = q.message_id`
+    )
+  )
+    .map((row) => `${nameOf(row.user_id)}<-${nameOf(row.sender_id)}`)
+    .sort();
+const requestId = async (meetup, user) =>
+  (
+    await run('select id from public.applications where listing_id = $1 and applicant_id = $2', [
+      meetup.id,
+      users[user],
+    ])
+  )[0].id;
+const mute = (user, settings) =>
+  as(user, () =>
+    run('update public.profile_private set muted_notifications = $2::text[] where user_id = $1', [
+      users[user],
+      `{${settings.join(',')}}`,
+    ])
+  );
+const remind = async (now) =>
+  (await run('select private.send_meetup_reminders($1) as count', [now]))[0].count;
+const sentCalls = () => run('select url, headers, body from net.http_request_queue order by id');
+const daysAhead = (days) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+let volleyball; // Pat's meetup that Quinn, Ruby and Sam ask to join
+
+await test('people see and mark only their own notifications, and never the queue', async () => {
+  for (const name of ['pat', 'quinn', 'ruby', 'sam', 'uma', 'vic', 'wes']) {
+    const displayName = name[0].toUpperCase() + name.slice(1);
+    await as(name, () =>
+      run(`select public.complete_onboarding($1, $2::date, '{en}', 'tallinn', 'en')`, [displayName, yearsAgo(30)])
+    );
+  }
+  // Phones for everyone but Ruby, who uses the website, and Sam, who never allowed pushes.
+  for (const name of ['pat', 'quinn', 'uma', 'vic', 'wes']) {
+    await as(name, () => run(`select public.register_push_token($1, 'android')`, [`ExponentPushToken[${name}]`]));
+  }
+  await as('ruby', () => run(`select public.register_push_token('web-ruby', 'web')`));
+
+  volleyball = await meetupOf('pat', 'Beach volleyball', { quinn: 'Hi!' });
+  const [own] = await as('pat', () => run('select id, kind from public.notifications'));
+  assert.equal(own.kind, 'requests');
+  assert.deepEqual(await as('quinn', () => run('select id from public.notifications')), []);
+  const marked = await as('quinn', () =>
+    run('update public.notifications set read_at = now() where id = $1 returning id', [own.id])
+  );
+  assert.deepEqual(marked, []);
+  await as('pat', () =>
+    fails(run(`update public.notifications set kind = 'invited' where id = $1`, [own.id]), /permission denied/)
+  );
+  await as('pat', () =>
+    fails(
+      run(`insert into public.notifications (user_id, kind, listing_id) values ($1, 'invited', $2)`, [
+        users.pat,
+        volleyball.id,
+      ]),
+      /permission denied/
+    )
+  );
+  await as('pat', () => fails(run('delete from public.notifications where id = $1', [own.id]), /permission denied/));
+  await as('pat', () => fails(run('select * from private.push_queue'), /permission denied/));
+  await as('pat', () => fails(run('select * from private.push_tickets'), /permission denied/));
+  await asAnon(() => fails(run('select * from public.notifications'), /permission denied/));
+});
+
+await test('new requests to a meetup add up in one item until the list is opened', async () => {
+  await as('ruby', () => run(`select public.swipe_listing($1, 'right')`, [volleyball.id]));
+  assert.deepEqual(
+    (await notificationsOf('pat', volleyball)).map((row) => [row.kind, row.request_count]),
+    [['requests', 2]]
+  );
+  // Its push waits in the queue once.
+  assert.equal((await queuedFor('pat')).length, 1);
+
+  await as('pat', () => run('select public.mark_notifications_read()'));
+  await as('sam', () => run(`select public.swipe_listing($1, 'right')`, [volleyball.id]));
+  assert.deepEqual(
+    (await notificationsOf('pat', volleyball)).map((row) => [row.kind, row.request_count, row.read_at === null]),
+    [
+      ['requests', 2, false],
+      ['requests', 1, true],
+    ]
+  );
+  assert.equal((await queuedFor('pat')).length, 2);
+});
+
+await test('an invitation and "Not this time" reach the person who asked', async () => {
+  const quinnRequest = await requestId(volleyball, 'quinn');
+  const rubyRequest = await requestId(volleyball, 'ruby');
+  await as('pat', () => run('select public.accept_application($1)', [quinnRequest]));
+  await as('pat', () => run('select public.decline_application($1)', [rubyRequest]));
+  assert.deepEqual(await kindsOf('quinn', volleyball), ['invited']);
+  assert.deepEqual(await kindsOf('ruby', volleyball), ['declined']);
+  // Quinn has a phone; Ruby only the website, so no push waits for her.
+  assert.equal((await queuedFor('quinn')).length, 1);
+  assert.equal((await queuedFor('ruby')).length, 0);
+});
+
+await test('only an invited person withdrawing from an upcoming meetup tells the organizer', async () => {
+  const samRequest = await requestId(volleyball, 'sam');
+  await as('sam', () => run('select public.withdraw_application($1)', [samRequest]));
+  assert.deepEqual(await kindsOf('pat', volleyball), ['requests', 'requests']);
+
+  const quinnRequest = await requestId(volleyball, 'quinn');
+  await as('quinn', () => run('select public.withdraw_application($1)', [quinnRequest]));
+  assert.deepEqual(
+    (await notificationsOf('pat', volleyball)).map((row) => [row.kind, nameOf(row.actor_id) ?? null]),
+    [
+      ['requests', null],
+      ['requests', null],
+      ['left', 'quinn'],
+    ]
+  );
+});
+
+await test('a cancelled meetup tells everyone invited or waiting, but not the organizer', async () => {
+  const kayaking = await meetupOf('pat', 'Kayaking', { quinn: '', ruby: '' }, ['quinn']);
+  await as('pat', () => run('select public.cancel_listing($1)', [kayaking.id]));
+  assert.deepEqual(await kindsOf('quinn', kayaking), ['invited', 'cancelled']);
+  assert.deepEqual(await kindsOf('ruby', kayaking), ['cancelled']);
+  assert.deepEqual(await kindsOf('pat', kayaking), ['requests']);
+  // Leaving a cancelled meetup opens no spot worth telling about.
+  const quinnRequest = await requestId(kayaking, 'quinn');
+  await as('quinn', () => run('select public.withdraw_application($1)', [quinnRequest]));
+  assert.deepEqual(await kindsOf('pat', kayaking), ['requests']);
+});
+
+await test('a switched-off kind adds neither an item nor a push', async () => {
+  await fails(mute('quinn', ['everything']), /check constraint/);
+  await mute('quinn', ['answers', 'cancellations']);
+  const queuedBefore = (await queuedFor('quinn')).length;
+  const frisbee = await meetupOf('pat', 'Frisbee', { quinn: '' }, ['quinn']);
+  await as('pat', () => run('select public.cancel_listing($1)', [frisbee.id]));
+  assert.deepEqual(await kindsOf('quinn', frisbee), []);
+  assert.equal((await queuedFor('quinn')).length, queuedBefore);
+  await mute('quinn', []);
+
+  await mute('pat', ['requests']);
+  const chess = await meetupOf('pat', 'Chess by the sea', { ruby: '' }, ['ruby']);
+  await as('ruby', async () => run('select public.withdraw_application($1)', [await requestId(chess, 'ruby')]));
+  assert.deepEqual(await kindsOf('pat', chess), []);
+  await mute('pat', []);
+});
+
+await test('requests a block cancels stay silent, and so do messages from someone blocked', async () => {
+  const yoga = await meetupOf('uma', 'Yoga in the park', { vic: '' }); // Vic waits for an answer
+  const running = await meetupOf('vic', 'Running club', { uma: '' }, ['uma']); // Uma is invited
+  const picnic = await meetupOf('pat', 'Picnic', { uma: '', vic: '' }, ['uma', 'vic']);
+  await as('uma', () => run('insert into public.blocks (blocked_id) values ($1)', [users.vic]));
+  // Vic's request was declined and Uma's withdrawn, without a word to Vic.
+  assert.equal(await requestStatus(yoga, 'vic'), 'declined');
+  assert.equal(await requestStatus(running, 'uma'), 'withdrawn');
+  assert.deepEqual(await kindsOf('vic', yoga), []);
+  assert.deepEqual(await kindsOf('vic', running), ['requests']);
+
+  // In Pat's meetup Uma gets no pushes of Vic's messages, while Vic still gets Uma's.
+  await run('delete from private.push_queue');
+  await say('vic', picnic.chat, 'Hi all');
+  await say('uma', picnic.chat, 'Hello');
+  assert.deepEqual(await queuedMessages(), ['pat<-uma', 'pat<-vic', 'vic<-uma']);
+});
+
+await test('a message is pushed to the other members with a phone, unless they switched messages off', async () => {
+  const dinner = await meetupOf('pat', 'Dinner', { quinn: '', ruby: '', sam: '' }, ['quinn', 'ruby', 'sam']);
+  await run('delete from private.push_queue');
+  await say('pat', dinner.chat, 'Welcome!');
+  // Ruby has only the website and Sam no phone at all.
+  assert.deepEqual(await queuedMessages(), ['quinn<-pat']);
+
+  await run('delete from private.push_queue');
+  await mute('quinn', ['messages']);
+  await say('ruby', dinner.chat, 'Thanks');
+  assert.deepEqual(await queuedMessages(), ['pat<-ruby']);
+  await mute('quinn', []);
+});
+
+await test('the list carries what its texts need', async () => {
+  const rows = await as('quinn', () => run('select * from public.my_notifications()'));
+  const invited = rows.find((row) => row.kind === 'invited' && row.listing_title === 'Dinner');
+  assert.equal(invited.place_name, 'Kadriorg park');
+  assert.equal(invited.timezone, 'Europe/Tallinn');
+  assert.ok(invited.starts_at instanceof Date);
+  assert.ok(invited.chat_closes_at instanceof Date);
+  assert.equal(invited.in_chat, true);
+  // Quinn left Beach volleyball, so its invitation no longer opens the chat.
+  const left = rows.find((row) => row.kind === 'invited' && row.listing_title === 'Beach volleyball');
+  assert.equal(left.in_chat, false);
+  assert.deepEqual(
+    await as('pat', () =>
+      run(`select actor_name from public.my_notifications() where kind = 'left' and listing_id = $1`, [volleyball.id])
+    ),
+    [{ actor_name: 'Quinn' }]
+  );
+  // Nobody else's notifications.
+  assert.ok(rows.every((row) => row.kind !== 'requests'));
+});
+
+await test("an invited person's deleted account tells nobody, and their name leaves the list", async () => {
+  const bowling = await meetupOf('pat', 'Bowling', { sam: '' }, ['sam']);
+  await meetupOf('pat', 'Tennis', { sam: '' }, ['sam']);
+  const samRequest = await requestId(bowling, 'sam');
+  await as('sam', () => run('select public.withdraw_application($1)', [samRequest]));
+  const before = await kindsOf('pat');
+  await as('sam', () => run('select public.delete_account()'));
+  assert.deepEqual(await kindsOf('pat'), before);
+  assert.deepEqual(
+    await as('pat', () =>
+      run(`select actor_name from public.my_notifications() where kind = 'left' and listing_id = $1`, [bowling.id])
+    ),
+    [{ actor_name: null }]
+  );
+});
+
+await test("an organizer's deleted account tells the people invited or waiting", async () => {
+  const quiz = await meetupOf('wes', 'Pub quiz', { quinn: '', ruby: '' }, ['quinn']);
+  await as('wes', () => run('select public.delete_account()'));
+  assert.deepEqual(await kindsOf('quinn', quiz), ['invited', 'cancelled']);
+  assert.deepEqual(await kindsOf('ruby', quiz), ['cancelled']);
+});
+
+await test('a meetup with a time is reminded an hour before, once, and again after a new time', async () => {
+  const day = daysAhead(5);
+  const [{ id }] = await as('pat', () => createListing({ title: 'Sunrise run', day, time: '07:15' }));
+  const sunrise = { id };
+  await as('quinn', () => run(`select public.swipe_listing($1, 'right')`, [id]));
+  await as('pat', async () => run('select public.accept_application($1)', [await requestId(sunrise, 'quinn')]));
+  const [{ starts_at: startsAt }] = await run('select starts_at from public.listings where id = $1', [id]);
+  const before = (minutes) => new Date(startsAt.getTime() - minutes * 60 * 1000).toISOString();
+
+  assert.equal(await remind(before(65)), 0);
+  assert.equal(await remind(before(55)), 1);
+  assert.equal(await remind(before(50)), 0);
+  assert.deepEqual(await kindsOf('pat', sunrise), ['requests', 'reminder']);
+  assert.deepEqual(await kindsOf('quinn', sunrise), ['invited', 'reminder']);
+
+  const later = new Date(startsAt.getTime() + 2 * 60 * 60 * 1000);
+  await moveTo(id, later.toISOString());
+  assert.equal(await remind(new Date(later.getTime() - 55 * 60 * 1000).toISOString()), 1);
+  assert.deepEqual(await kindsOf('quinn', sunrise), ['invited', 'reminder', 'reminder']);
+});
+
+await test('no reminder for a meetup published within the hour, with nobody invited or cancelled', async () => {
+  const day = daysAhead(5);
+  const [{ id: late }] = await as('pat', () => createListing({ title: 'Last-minute padel', day, time: '12:00' }));
+  await as('quinn', () => run(`select public.swipe_listing($1, 'right')`, [late]));
+  await as('pat', async () => run('select public.accept_application($1)', [await requestId({ id: late }, 'quinn')]));
+  await run(`update public.listings set created_at = starts_at - interval '30 minutes' where id = $1`, [late]);
+  const [{ id: lonely }] = await as('pat', () => createListing({ title: 'Lonely padel', day, time: '12:00' }));
+  await as('ruby', () => run(`select public.swipe_listing($1, 'right')`, [lonely]));
+  const [{ id: off }] = await as('pat', () => createListing({ title: 'Cancelled padel', day, time: '12:00' }));
+  await as('quinn', () => run(`select public.swipe_listing($1, 'right')`, [off]));
+  await as('pat', async () => run('select public.accept_application($1)', [await requestId({ id: off }, 'quinn')]));
+  await as('pat', () => run('select public.cancel_listing($1)', [off]));
+
+  const [{ starts_at: startsAt }] = await run('select starts_at from public.listings where id = $1', [late]);
+  assert.equal(await remind(new Date(startsAt.getTime() - 20 * 60 * 1000).toISOString()), 0);
+});
+
+await test('a meetup whose time is agreed in the chat is reminded at 19:00 the evening before', async () => {
+  const day = daysAhead(6);
+  const evening = async (time) =>
+    (
+      await run(`select ((($1::date - 1) + $2::time) at time zone 'Europe/Tallinn') as at`, [day, time])
+    )[0].at.toISOString();
+  const [{ id }] = await as('pat', () => createListing({ title: 'Board games, time to agree', day, time: null }));
+  await as('quinn', () => run(`select public.swipe_listing($1, 'right')`, [id]));
+  await as('pat', async () => run('select public.accept_application($1)', [await requestId({ id }, 'quinn')]));
+  // Published after 19:00 the evening before: no reminder.
+  const [{ id: late }] = await as('pat', () => createListing({ title: 'Karaoke, time to agree', day, time: null }));
+  await as('quinn', () => run(`select public.swipe_listing($1, 'right')`, [late]));
+  await as('pat', async () => run('select public.accept_application($1)', [await requestId({ id: late }, 'quinn')]));
+  await run('update public.listings set created_at = $2 where id = $1', [late, await evening('19:30')]);
+
+  assert.equal(await remind(await evening('18:55')), 0);
+  assert.equal(await remind(await evening('19:00')), 1);
+  assert.equal(await remind(await evening('20:00')), 0);
+  assert.deepEqual(await kindsOf('quinn', { id }), ['invited', 'reminder']);
+  assert.deepEqual(await kindsOf('quinn', { id: late }), ['invited']);
+});
+
+await test('only the server claims and finishes pushes', async () => {
+  const calls = [
+    'select * from public.claim_pushes()',
+    `select public.finish_pushes('{}')`,
+    'select * from public.due_push_tickets()',
+    `select public.finish_push_receipts('{}')`,
+  ];
+  for (const call of calls) {
+    await as('pat', () => fails(run(call), /permission denied/));
+    await asAnon(() => fails(run(call), /permission denied/));
+  }
+});
+
+await test('the sender gets each push once, with what its text needs', async () => {
+  await run('delete from private.push_queue');
+  const party = await meetupOf('pat', 'Garden party', { quinn: '' });
+  await as('pat', async () => run('select public.accept_application($1)', [await requestId(party, 'quinn')]));
+  const [{ id: chat }] = await run('select id from public.chats where listing_id = $1', [party.id]);
+  await say('quinn', chat, 'First');
+  await say('quinn', chat, 'Second');
+
+  const claimed = await asServer(() => run('select * from public.claim_pushes()'));
+  const byKind = Object.fromEntries(claimed.map((row) => [row.kind, row]));
+  assert.deepEqual(Object.keys(byKind).sort(), ['invited', 'message', 'requests']);
+  assert.deepEqual(byKind.requests.tokens, ['ExponentPushToken[pat]']);
+  assert.equal(byKind.requests.language, 'en');
+  assert.equal(byKind.requests.listing_title, 'Garden party');
+  assert.equal(byKind.requests.request_count, 1);
+  assert.equal(byKind.requests.timezone, 'Europe/Tallinn');
+  assert.deepEqual(byKind.invited.tokens, ['ExponentPushToken[quinn]']);
+  assert.equal(byKind.invited.in_chat, true);
+  // Of Quinn's two messages only the newer goes to Pat, counting both as unread.
+  assert.equal(byKind.message.message_body, 'Second');
+  assert.equal(byKind.message.sender_name, 'Quinn');
+  assert.equal(byKind.message.chat_id, chat);
+  assert.equal(byKind.message.unread_count, 2);
+  assert.deepEqual(await asServer(() => run('select * from public.claim_pushes()')), []);
+
+  await asServer(() =>
+    run(
+      `select public.finish_pushes(array(select id from private.push_queue), $1::jsonb, array[$2])`,
+      [JSON.stringify([{ id: 'ticket-pat', token: 'ExponentPushToken[pat]' }]), 'ExponentPushToken[quinn]']
+    )
+  );
+  assert.deepEqual(await run('select id from private.push_queue'), []);
+  assert.deepEqual(await run('select id, token from private.push_tickets'), [
+    { id: 'ticket-pat', token: 'ExponentPushToken[pat]' },
+  ]);
+  assert.deepEqual(await run('select token from public.push_tokens where user_id = $1', [users.quinn]), []);
+  await as('quinn', () => run(`select public.register_push_token('ExponentPushToken[quinn]', 'android')`));
+
+  // A message read meanwhile is not pushed, and a push that failed three times is given up.
+  await say('quinn', chat, 'Third');
+  await as('pat', () =>
+    run('update public.chat_members set last_read_at = now() where chat_id = $1 and user_id = $2', [chat, users.pat])
+  );
+  await run(
+    `insert into private.push_queue (user_id, notification_id, claimed_at, attempts)
+     select user_id, id, now() - interval '3 minutes', 3 from public.notifications where user_id = $1 limit 1`,
+    [users.pat]
+  );
+  assert.deepEqual(await asServer(() => run('select * from public.claim_pushes()')), []);
+  assert.deepEqual(await run('select id from private.push_queue'), []);
+});
+
+await test("Expo's receipts are checked after 15 minutes and drop the tokens that are gone", async () => {
+  assert.deepEqual(await asServer(() => run('select id from public.due_push_tickets()')), []);
+  await run(`update private.push_tickets set created_at = now() - interval '16 minutes'`);
+  assert.deepEqual(await asServer(() => run('select id, token from public.due_push_tickets()')), [
+    { id: 'ticket-pat', token: 'ExponentPushToken[pat]' },
+  ]);
+  await asServer(() =>
+    run(`select public.finish_push_receipts(array['ticket-pat'], array['ExponentPushToken[pat]'])`)
+  );
+  assert.deepEqual(await run('select id from private.push_tickets'), []);
+  assert.deepEqual(await run('select token from public.push_tokens where user_id = $1', [users.pat]), []);
+  await as('pat', () => run(`select public.register_push_token('ExponentPushToken[pat]', 'android')`));
+});
+
+await test('queued pushes call send-push once per change, with the address and key from Vault', async () => {
+  // Without the secrets nothing was called, and the pushes waited.
+  assert.deepEqual(await sentCalls(), []);
+  await run(`select vault.create_secret('http://kong:8000/', 'project_url')`);
+  await run(`select vault.create_secret('test-secret-key', 'secret_key')`);
+
+  const hike = await meetupOf('pat', 'Hike', { quinn: '', ruby: '' }, ['quinn']);
+  // Quinn's request and invitation each called once; Ruby's request only added to Pat's item.
+  assert.equal((await sentCalls()).length, 2);
+  const [call] = await sentCalls();
+  assert.equal(call.url, 'http://kong:8000/functions/v1/send-push');
+  assert.equal(call.headers.apikey, 'test-secret-key');
+  assert.deepEqual(call.body, { receipts: false });
+
+  // One call for a cancellation that queues pushes for several people.
+  await as('pat', () => run('select public.cancel_listing($1)', [hike.id]));
+  assert.equal((await sentCalls()).length, 3);
+
+  // The jobs call again while pushes wait and when receipts are due.
+  await run('select private.retry_pushes()');
+  assert.equal((await sentCalls()).length, 4);
+  await run('delete from private.push_queue');
+  await run('select private.retry_pushes()');
+  assert.equal((await sentCalls()).length, 4);
+  await run(`insert into private.push_tickets (id, token, created_at) values ('t', 'x', now() - interval '20 minutes')`);
+  await run('select private.check_push_receipts()');
+  const calls = await sentCalls();
+  assert.equal(calls.length, 5);
+  assert.deepEqual(calls[4].body, { receipts: true });
+
+  const jobs = await run(`select jobname, schedule from cron.job where jobname = any($1) order by jobname`, [
+    ['check-push-receipts', 'delete-old-notifications', 'remind-meetups', 'send-pushes'],
+  ]);
+  assert.deepEqual(
+    jobs.map((job) => `${job.jobname} ${job.schedule}`),
+    [
+      'check-push-receipts */15 * * * *',
+      'delete-old-notifications 30 3 * * *',
+      'remind-meetups */5 * * * *',
+      'send-pushes * * * * *',
+    ]
+  );
+});
+
+await test('the list keeps 30 days', async () => {
+  const [oldest] = await notificationsOf('pat');
+  await run(`update public.notifications set created_at = now() - interval '31 days' where id = $1`, [oldest.id]);
+  await run('select private.delete_old_notifications()');
+  assert.deepEqual(await run('select id from public.notifications where id = $1', [oldest.id]), []);
+  assert.ok((await notificationsOf('pat')).length > 0);
 });
 
 console.log('\nConsistency with the app');

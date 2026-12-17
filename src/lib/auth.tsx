@@ -3,6 +3,7 @@ import { createContext, use, useEffect, useState, type PropsWithChildren } from 
 
 import i18n, { isAppLanguage } from '@/i18n';
 import { removeAllPhotos } from '@/lib/avatar';
+import { forgetPushToken } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 
 /** Whether the signed-in person has finished onboarding, which is when their profile is created. */
@@ -24,7 +25,10 @@ type AuthContextValue = {
   reloadProfile: () => void;
   /** Called by onboarding once the profile exists. */
   markProfileComplete: () => void;
-  /** Signs out on this device only. Resolves to false if that failed, e.g. without internet. */
+  /**
+   * Signs out on this device only, after stopping its pushes for the person. Resolves to false
+   * if that failed, e.g. without internet.
+   */
   signOut: () => Promise<boolean>;
   /**
    * Deletes the signed-in person's account with all their data, then signs out on this device.
@@ -129,6 +133,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (userId) setProfileCheck({ userId, attempt, status: ProfileStatus.Complete });
     },
     signOut: async () => {
+      if (!(await forgetPushToken())) return false;
       const { error } = await supabase.auth.signOut({ scope: 'local' });
       return !error;
     },

@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { Children, isValidElement, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -8,7 +8,7 @@ import { Button } from '@/components/button';
 import { CityChips, OTHER_CITY, OtherCityField, type CityChoice } from '@/components/city-picker';
 import { CommunityRules } from '@/components/community-rules';
 import { Dialog } from '@/components/dialog';
-import { FieldError } from '@/components/form-controls';
+import { FieldError, SwitchRow } from '@/components/form-controls';
 import { Icon } from '@/components/icon';
 import { LanguageDialog } from '@/components/language-picker';
 import { Screen } from '@/components/screen';
@@ -21,12 +21,20 @@ import { isAppLanguage, LANGUAGE_NAMES } from '@/i18n';
 import { useAuth } from '@/lib/auth';
 import { isNetworkFailure } from '@/lib/auth-errors';
 import { profileFields, useMyProfile, type MyProfile } from '@/lib/my-profile';
+import {
+  loadMutedNotifications,
+  NOTIFICATION_SETTINGS,
+  saveMutedNotifications,
+  type NotificationSetting,
+  type SaveErrorKey,
+} from '@/lib/notifications';
 import { setThemePreference, THEME_PREFERENCES, ThemePreference, useThemePreference } from '@/lib/theme-preference';
 
 /** The dialogs that settings open over the screen. */
 const OpenDialog = {
   Language: 'language',
   City: 'city',
+  Notifications: 'notifications',
   Blocked: 'blocked',
   Rules: 'rules',
   DeleteAccount: 'deleteAccount',
@@ -34,8 +42,8 @@ const OpenDialog = {
 type OpenDialog = (typeof OpenDialog)[keyof typeof OpenDialog];
 
 /**
- * Settings, as in the design: the account's email, the app's language and the city, the
- * theme, the people the person blocked, the community rules, and deleting the account after a
+ * Settings, as in the design: the account's email, the app's language, the city and which
+ * notifications come, the theme, the people the person blocked, the community rules, and deleting the account after a
  * confirmation. Signing out stays pinned at the bottom with the version.
  */
 export default function SettingsScreen() {
@@ -47,12 +55,26 @@ export default function SettingsScreen() {
   const [signOutFailed, setSignOutFailed] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
+  // The kinds of notifications switched off; null until loaded.
+  const [muted, setMuted] = useState<NotificationSetting[] | null>(null);
+  const userId = session?.user.id ?? null;
   const email = session?.user.email;
   const language = isAppLanguage(i18n.resolvedLanguage) ? i18n.resolvedLanguage : 'en';
   let city: string | null = null;
   if (profile) city = profile.homeCity ? t(`city.${profile.homeCity}`) : profile.requestedCity;
   const version = Constants.expoConfig?.version;
   const close = () => setOpen(null);
+
+  useEffect(() => {
+    if (!userId) return undefined;
+    let current = true;
+    void loadMutedNotifications(userId).then((value) => {
+      if (current && value) setMuted(value);
+    });
+    return () => {
+      current = false;
+    };
+  }, [userId]);
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -99,6 +121,13 @@ export default function SettingsScreen() {
           {email ? <SettingsRow label={t('settings.email')} value={email} /> : null}
           <SettingsRow label={t('settings.language')} value={LANGUAGE_NAMES[language]} onPress={() => setOpen(OpenDialog.Language)} />
           {profile ? <SettingsRow label={t('settings.city')} value={city ?? ''} onPress={() => setOpen(OpenDialog.City)} /> : null}
+          {muted ? (
+            <SettingsRow
+              label={t('settings.notifications')}
+              value={muted.length < NOTIFICATION_SETTINGS.length ? t('settings.notificationsOn') : t('settings.notificationsOff')}
+              onPress={() => setOpen(OpenDialog.Notifications)}
+            />
+          ) : null}
         </SettingsGroup>
 
         <SettingsGroup title={t('settings.appearance')}>
@@ -118,6 +147,9 @@ export default function SettingsScreen() {
       <LanguageDialog visible={open === OpenDialog.Language} onClose={close} />
       {/* Mounted only while open, so it starts from the saved city every time. */}
       {open === OpenDialog.City && profile ? <CityDialog profile={profile} onClose={close} /> : null}
+      {open === OpenDialog.Notifications && muted && userId ? (
+        <NotificationsDialog userId={userId} muted={muted} onChange={setMuted} onClose={close} />
+      ) : null}
       {open === OpenDialog.Blocked ? <BlockedDialog onClose={close} /> : null}
       <Dialog visible={open === OpenDialog.Rules} title={t('settings.rules')} closeLabel={t('common.done')} onClose={close}>
         <CommunityRules />
@@ -191,6 +223,58 @@ function SettingsRow({ label, value, onPress, danger = false }: SettingsRowProps
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       {content}
     </Pressable>
+  );
+}
+
+/**
+ * A switch for each kind of notifications, saved as soon as it is switched. One that cannot be
+ * saved goes back, with what went wrong.
+ */
+function NotificationsDialog({
+  userId,
+  muted,
+  onChange,
+  onClose,
+}: {
+  userId: string;
+  muted: NotificationSetting[];
+  onChange: (muted: NotificationSetting[]) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<SaveErrorKey | null>(null);
+
+  async function toggle(setting: NotificationSetting, on: boolean) {
+    // One change at a time, so a failed one can go back to what was saved.
+    if (saving) return;
+    const next = NOTIFICATION_SETTINGS.filter((item) => (item === setting ? !on : muted.includes(item)));
+    setSaving(true);
+    setError(null);
+    onChange(next);
+    const failure = await saveMutedNotifications(userId, next);
+    setSaving(false);
+    if (failure) {
+      onChange(muted);
+      setError(failure);
+    }
+  }
+
+  return (
+    <Dialog visible title={t('settings.notifications')} closeLabel={t('common.done')} onClose={onClose}>
+      <View>
+        {NOTIFICATION_SETTINGS.map((setting, index) => (
+          <SwitchRow
+            key={setting}
+            label={t(`notifications.settings.${setting}`)}
+            value={!muted.includes(setting)}
+            divider={index > 0}
+            onChange={(on) => void toggle(setting, on)}
+          />
+        ))}
+      </View>
+      <FieldError error={error ? t(error) : null} />
+    </Dialog>
   );
 }
 

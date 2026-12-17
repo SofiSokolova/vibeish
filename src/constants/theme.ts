@@ -171,6 +171,24 @@ export const Effects = {
       input: { background: '#FFFFFF', border: '#14102B26' },
       sendGlow: '0 6px 16px #6A2CFF40',
     },
+    /**
+     * Notifications: each kind's color and the tint of its round icon, the items of the list
+     * with the border and tint of a new one, the bell's counter, and the shadow of the sheet
+     * that asks to allow pushes. Flat colors, without gradients or glows.
+     */
+    notifications: {
+      kinds: {
+        invited: { color: '#16753F', tint: '#16753F14' },
+        requests: { color: '#C8148F', tint: '#C8148F14' },
+        cancelled: { color: '#8F5B00', tint: '#FFC83D2E' },
+        reminder: { color: '#6E45CC', tint: '#6E45CC14' },
+        left: { color: '#00788A', tint: '#00B8D41A' },
+        declined: { color: '#4A4466', tint: '#14102B0F' },
+      },
+      item: { border: '#14102B14', background: '#FFFFFF' },
+      unread: { border: '#C8148F55', background: '#C8148F0A', dot: '#C8148F' },
+      sheetShadow: '0 -10px 40px #6A2CFF26',
+    },
   },
   dark: {
     screenGlow: 'radial-gradient(ellipse 90% 50% at 50% 0%, #2A0B4A 0%, #07060F 70%)',
@@ -248,6 +266,19 @@ export const Effects = {
       names: ['#22F3FF', '#FFC83D', '#C77DFF', '#3DFF9A', '#FF8A5C', '#7DB5FF'],
       input: { background: '#FFFFFF0A', border: '#EFEAFF40' },
       sendGlow: '0 0 16px #FF2BD666',
+    },
+    notifications: {
+      kinds: {
+        invited: { color: '#3DFF9A', tint: '#3DFF9A1F' },
+        requests: { color: '#FF2BD6', tint: '#FF2BD626' },
+        cancelled: { color: '#FFC83D', tint: '#FFC83D1F' },
+        reminder: { color: '#C77DFF', tint: '#C77DFF1F' },
+        left: { color: '#22F3FF', tint: '#22F3FF1F' },
+        declined: { color: '#A99FD6', tint: '#A99FD61F' },
+      },
+      item: { border: '#EFEAFF1A', background: '#FFFFFF06' },
+      unread: { border: '#FF2BD655', background: '#FF2BD60D', dot: '#FF2BD6' },
+      sheetShadow: '0 -10px 40px #000000AA',
     },
   },
 } as const;

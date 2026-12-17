@@ -41,6 +41,7 @@ import {
   markRead,
   MessageStatus,
   NO_CHAT,
+  NO_MEETUP,
   sendMessage,
   timeOf,
   type ChatData,
@@ -48,6 +49,7 @@ import {
 } from '@/lib/chat';
 import { formatDay, formatWhen } from '@/lib/feed';
 import { useBlockChanges } from '@/lib/people';
+import { useOpenChat } from '@/lib/push';
 
 /** The longest message, as the database allows. */
 const MESSAGE_MAX_LENGTH = 2000;
@@ -58,7 +60,7 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
 type SendErrorKey = 'common.errors.network' | 'common.errors.generic';
 
 /** One load's answer, so a late answer for another meetup or attempt is ignored. */
-type Loaded = { id: string; attempt: number; chat: ChatData | typeof NO_CHAT };
+type Loaded = { id: string; attempt: number; chat: ChatData | typeof NO_CHAT | typeof NO_MEETUP };
 
 /** A message of the person's own on its way, shown dimmed until it is saved. */
 type Pending = { key: string; body: string };
@@ -79,6 +81,8 @@ export default function ChatScreen() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // Its pushes stay away while it is open.
+  useOpenChat(id ?? '');
 
   useEffect(() => {
     if (!id) return;
@@ -98,10 +102,14 @@ export default function ChatScreen() {
   }, [id, attempt]);
 
   const data = loaded?.id === id ? loaded.chat : null;
-  if (data && data !== NO_CHAT && userId) return <ChatView key={data.chatId} chat={data} userId={userId} />;
+  if (data && data !== NO_CHAT && data !== NO_MEETUP && userId) {
+    return <ChatView key={data.chatId} chat={data} userId={userId} />;
+  }
 
   let content: ReactNode;
-  if (data === NO_CHAT) {
+  if (data === NO_MEETUP) {
+    content = <Message text={t('requests.missing')} />;
+  } else if (data === NO_CHAT) {
     content = <Message text={t('chat.notYet')} />;
   } else if (failed) {
     content = (

@@ -2,6 +2,7 @@
   "expo": {
     "name": "Vibeish",
     "slug": "vibeish",
+    "owner": "vibeish-team",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -11,6 +12,8 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "ee.vibeish.app",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -44,11 +47,24 @@
           "cameraPermission": false,
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#FF2BD6",
+          "defaultChannel": "meetups"
+        }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "a54da3a4-d8b6-49fc-b0db-2d33cf9455ad"
+      }
     }
   }
 }

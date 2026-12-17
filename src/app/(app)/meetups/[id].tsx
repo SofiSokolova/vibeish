@@ -11,6 +11,7 @@ import { JoinWarning } from '@/components/block-dialog';
 import { Button } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
 import { LocationBlock } from '@/components/location-block';
+import { invitationPreview, PushAskSheet } from '@/components/push-ask-sheet';
 import { ReportDialog } from '@/components/report-dialog';
 import { RequestNoteSheet } from '@/components/request-note-sheet';
 import { RoundButton } from '@/components/round-button';
@@ -28,6 +29,7 @@ import { useAuth } from '@/lib/auth';
 import { CostType, formatEuros, rememberSwipe, saveSwipe, SwipeDirection } from '@/lib/feed';
 import { ApplicationStatus, loadMeetup, MISSING_MEETUP, type MeetupDetails } from '@/lib/meetups';
 import { isBlockedInGroup, useBlockChanges } from '@/lib/people';
+import { usePushAsk } from '@/lib/push';
 
 // Typed by hand: on Windows, Expo Router's typed routes list (app)/index as `/index` instead of `/`.
 const FEED = '/' as Href;
@@ -148,6 +150,7 @@ function MeetupDetailsView({ meetup, userId }: { meetup: MeetupDetails; userId: 
   const checking = useRef(false);
   const focused = useIsFocused();
   const blockedNow = useBlockChanges(userId);
+  const pushAsk = usePushAsk();
   const sides = { paddingLeft: insets.left + 20, paddingRight: insets.right + 20 };
   const { author } = meetup;
   const organizerBlocked = author ? (blockedNow(author.id) ?? author.blocked) : false;
@@ -183,6 +186,7 @@ function MeetupDetailsView({ meetup, userId }: { meetup: MeetupDetails; userId: 
     rememberSwipe(userId, meetup.id);
     setNoteOpen(false);
     setSentNow({ withNote: note.trim().length > 0 });
+    void pushAsk.offer(invitationPreview(t, meetup.title));
     return null;
   }
 
@@ -343,6 +347,7 @@ function MeetupDetailsView({ meetup, userId }: { meetup: MeetupDetails; userId: 
         }
         onClose={() => setReporting(false)}
       />
+      {pushAsk.preview ? <PushAskSheet preview={pushAsk.preview} onClose={pushAsk.close} /> : null}
     </View>
   );
 }

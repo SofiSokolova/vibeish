@@ -408,6 +408,11 @@ deno_version = 2
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
+# Sends the queued pushes. Only the database calls it, with the secret key, which the function
+# checks itself instead of a user's sign-in.
+[functions.send-push]
+verify_jwt = false
+
 [analytics]
 # Off to keep the local stack light; tests don't need the log explorer.
 enabled = false

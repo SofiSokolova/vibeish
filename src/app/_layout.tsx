@@ -19,6 +19,7 @@ import { AppFont, Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { AuthProvider, ProfileStatus, useAuth } from '@/lib/auth';
 import { MyProfileProvider } from '@/lib/my-profile';
+import { usePushChannels } from '@/lib/push';
 
 // The splash screen stays up until the font has loaded and we know whether to show sign-in,
 // onboarding or the app.
@@ -64,6 +65,7 @@ const DARK_NAVIGATION = navigationTheme(DarkTheme, Colors.dark);
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  usePushChannels();
   return (
     // Gestures, like swiping the feed's cards, need this view around the whole app.
     <GestureHandlerRootView style={styles.root}>

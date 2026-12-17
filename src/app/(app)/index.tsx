@@ -11,6 +11,7 @@ import { FeedBottomBar } from '@/components/feed-bottom-bar';
 import { FeedFilters } from '@/components/feed-filters';
 import { Icon, type IconName } from '@/components/icon';
 import { Logo } from '@/components/logo';
+import { invitationPreview, PushAskSheet } from '@/components/push-ask-sheet';
 import { RequestNoteSheet } from '@/components/request-note-sheet';
 import { RoundButton } from '@/components/round-button';
 import { SideMenu } from '@/components/side-menu';
@@ -32,7 +33,9 @@ import {
   type FeedItem,
 } from '@/lib/feed';
 import { useMyProfile } from '@/lib/my-profile';
+import { useUnreadNotifications } from '@/lib/notifications';
 import { isBlockedInGroup, useBlockChanges } from '@/lib/people';
+import { usePushAsk } from '@/lib/push';
 
 /** The feed's two views, switched by the tabs under the header. */
 const FeedView = {
@@ -54,6 +57,8 @@ export default function FeedScreen() {
   const { profile } = useMyProfile();
   const isSwiped = useSwiped(userId);
   const blockedNow = useBlockChanges(userId);
+  const unread = useUnreadNotifications(userId || null);
+  const pushAsk = usePushAsk();
   const deck = useRef<SwipeDeckHandle>(null);
   const checking = useRef(false);
   const [view, setView] = useState<FeedView>(FeedView.Feed);
@@ -119,6 +124,7 @@ export default function FeedScreen() {
     setNoteFor(null);
     setSent({ organizer: item.author.name, withNote: note.trim().length > 0 });
     deck.current?.send();
+    void pushAsk.offer(invitationPreview(t, item.title));
     return null;
   }
 
@@ -190,7 +196,12 @@ export default function FeedScreen() {
           </View>
           <View style={styles.headerActions}>
             <HeaderButton icon={ICONS.search} label={t('feed.search')} />
-            <HeaderButton icon={ICONS.notifications} label={t('feed.notifications')} />
+            <HeaderButton
+              icon={ICONS.notifications}
+              label={unread > 0 ? t('notifications.bell', { number: unread }) : t('feed.notifications')}
+              count={unread}
+              onPress={() => router.push('/notifications')}
+            />
           </View>
         </View>
 
@@ -233,24 +244,44 @@ export default function FeedScreen() {
         }}
         onClose={() => setWarningFor(null)}
       />
+      {pushAsk.preview ? <PushAskSheet preview={pushAsk.preview} onClose={pushAsk.close} /> : null}
     </View>
   );
 }
 
-/** Search and notifications get their screens in later stages. */
-function HeaderButton({ icon, label }: { icon: IconName; label: string }) {
+/**
+ * A round button in the header, with a counter such as the bell's new notifications. Search
+ * gets its screen in a later stage.
+ */
+function HeaderButton({
+  icon,
+  label,
+  count = 0,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  count?: number;
+  onPress?: () => void;
+}) {
   const theme = useTheme();
   const fx = useEffects();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      onPress={onPress}
       style={({ pressed }) => [
         styles.headerButton,
         { backgroundColor: fx.glass, borderColor: fx.glassBorder, boxShadow: fx.glassShadow },
         pressed && styles.pressed,
       ]}>
       <Icon name={icon} color={theme.text} size={22} />
+      {count > 0 ? (
+        <View aria-hidden style={[styles.badge, { backgroundColor: theme.accent }]}>
+          <ThemedText style={[styles.badgeText, { color: theme.onAccent }]}>{count > 9 ? '9+' : count}</ThemedText>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -306,6 +337,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  badge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 5,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: {
+    fontSize: 11,
+    lineHeight: 18,
+    fontWeight: 800,
   },
   tabs: {
     flexDirection: 'row',

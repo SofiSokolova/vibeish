@@ -1,0 +1,6 @@
+{
+  "imports": {
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@^2.109.0",
+    "i18next": "npm:i18next@^26.7.2"
+  }
+}

@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState, type ReactNode } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
@@ -8,6 +8,7 @@ import { Button } from '@/components/button';
 import { Dialog } from '@/components/dialog';
 import { FieldError, HintButton } from '@/components/form-controls';
 import { Icon } from '@/components/icon';
+import { requestsPreview, PushAskSheet } from '@/components/push-ask-sheet';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import type { CategorySlug } from '@/constants/categories';
@@ -24,21 +25,16 @@ import {
   loadMyMeetups,
   loadMyRequests,
   MeetupState,
+  MeetupsTab,
   RequestState,
   withdrawRequest,
   type ByTime,
   type MyMeetup,
   type MyRequest,
 } from '@/lib/meetups';
+import { usePushAsk } from '@/lib/push';
 
-/** The screen's two tabs; the values name them in the locale files (`meetups.<tab>`). */
-const Tab = {
-  Mine: 'mine',
-  Requests: 'requests',
-} as const;
-type Tab = (typeof Tab)[keyof typeof Tab];
-
-const TABS = Object.values(Tab);
+const TABS = Object.values(MeetupsTab);
 
 /** The colors of a status pill (see `Effects.meetups.status`). */
 const Tone = {
@@ -86,13 +82,26 @@ type Loaded = {
 
 type ActionErrorKey = 'common.errors.network' | 'common.errors.generic';
 
-/** The person's meetups as two tabs: the ones they created and the ones they asked to join. */
+/**
+ * The person's meetups as two tabs: the ones they created and the ones they asked to join. The
+ * `tab` parameter opens «My requests», as notifications about answers do, and `published` names
+ * a meetup just published, after which the screen asks about pushes.
+ */
 export default function MeetupsScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { session } = useAuth();
   const userId = session?.user.id ?? null;
-  const [tab, setTab] = useState<Tab>(Tab.Mine);
+  const params = useLocalSearchParams<{ tab?: string; published?: string }>();
+  const tabParam = params.tab === MeetupsTab.Requests ? MeetupsTab.Requests : null;
+  const [tab, setTab] = useState<MeetupsTab>(tabParam ?? MeetupsTab.Mine);
+  // A notification can open this screen again on «My requests» while it is already open.
+  const [shownTabParam, setShownTabParam] = useState(tabParam);
+  if (tabParam !== shownTabParam) {
+    setShownTabParam(tabParam);
+    if (tabParam) setTab(tabParam);
+  }
+  const pushAsk = usePushAsk();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -130,6 +139,16 @@ export default function MeetupsScreen() {
 
   const data = loaded?.userId === userId ? loaded : null;
   const counts = data ? { mine: data.mine.upcoming.length, requests: data.requests.upcoming.length } : null;
+
+  // After publishing a meetup: the requests it may get, once its card is here.
+  const { published } = params;
+  const publishedTitle = published ? (data?.mine.upcoming.find((meetup) => meetup.id === published)?.title ?? null) : null;
+  const { offer } = pushAsk;
+  useEffect(() => {
+    if (!publishedTitle) return;
+    void offer(requestsPreview(t, publishedTitle));
+    router.setParams({ published: undefined });
+  }, [publishedTitle, offer, t]);
 
   function openWithdraw(request: MyRequest) {
     setWithdrawError(null);
@@ -200,7 +219,7 @@ export default function MeetupsScreen() {
     ) : (
       <ActivityIndicator color={theme.textSecondary} style={styles.loading} />
     );
-  } else if (tab === Tab.Mine) {
+  } else if (tab === MeetupsTab.Mine) {
     const meetupCard = (meetup: MyMeetup) => (
       <MyMeetupCard
         key={meetup.id}
@@ -225,7 +244,7 @@ export default function MeetupsScreen() {
           </View>
         )}
         {data.mine.past.length > 0 ? (
-          <PastMeetups key={Tab.Mine} count={data.mine.past.length}>
+          <PastMeetups key={MeetupsTab.Mine} count={data.mine.past.length}>
             {data.mine.past.map(meetupCard)}
           </PastMeetups>
         ) : null}
@@ -255,7 +274,7 @@ export default function MeetupsScreen() {
           </View>
         )}
         {data.requests.past.length > 0 ? (
-          <PastMeetups key={Tab.Requests} count={data.requests.past.length}>
+          <PastMeetups key={MeetupsTab.Requests} count={data.requests.past.length}>
             {data.requests.past.map(requestCard)}
           </PastMeetups>
         ) : null}
@@ -297,6 +316,7 @@ export default function MeetupsScreen() {
         </ThemedText>
         <FieldError error={cancelError ? t(cancelError) : null} />
       </Dialog>
+      {pushAsk.preview ? <PushAskSheet preview={pushAsk.preview} onClose={pushAsk.close} /> : null}
     </Screen>
   );
 }
@@ -307,9 +327,9 @@ function MeetupTabs({
   counts,
   onChange,
 }: {
-  tab: Tab;
-  counts: Record<Tab, number> | null;
-  onChange: (tab: Tab) => void;
+  tab: MeetupsTab;
+  counts: Record<MeetupsTab, number> | null;
+  onChange: (tab: MeetupsTab) => void;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();

@@ -4,6 +4,17 @@ import { toSkillLevel, type SkillLevel } from '@/constants/skill-levels';
 import { CostType, type FeedItem } from '@/lib/feed';
 import { supabase } from '@/lib/supabase';
 
+/**
+ * The meetups screen's two tabs: the meetups the person created and their requests to join
+ * others'. The values name them in the locale files (`meetups.<tab>`) and in the screen's `tab`
+ * route parameter, which notifications use to open «My requests».
+ */
+export const MeetupsTab = {
+  Mine: 'mine',
+  Requests: 'requests',
+} as const;
+export type MeetupsTab = (typeof MeetupsTab)[keyof typeof MeetupsTab];
+
 /** A meetup's own status (`listings.status`). */
 export const ListingStatus = {
   Open: 'open',

@@ -55,6 +55,8 @@ export default function CreateScreen() {
   const [publishError, setPublishError] = useState<string | null>(null);
   // Whether the published meetup went straight into the feed, as it does until there is moderation.
   const [live, setLive] = useState(false);
+  // The published meetup, which the meetups screen asks about pushes for.
+  const [publishedId, setPublishedId] = useState<string | null>(null);
 
   // Until someone picks the languages, the profile's own stand in, even if it loads later.
   const form = settleDraft(draft, profile?.languages ?? []);
@@ -105,13 +107,14 @@ export default function CreateScreen() {
     // Without an answer here, the meetup is said to wait for review, which stays true soon enough.
     const { data: created } = await supabase.from('listings').select('moderation_status').eq('id', id).maybeSingle();
     setLive(created?.moderation_status === ModerationStatus.Approved);
+    setPublishedId(id);
     setPublishState(PublishState.Published);
   }
 
   function closePreview() {
     if (publishState === PublishState.Published) {
       // Back to the meetups screen when the form was opened from there, otherwise it opens in its place.
-      router.dismissTo('/meetups');
+      router.dismissTo({ pathname: '/meetups', params: publishedId ? { published: publishedId } : {} });
       return;
     }
     setPreviewOpen(false);

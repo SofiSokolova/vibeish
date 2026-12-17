@@ -314,6 +314,7 @@ export type Database = {
           moderation_reason: string | null
           moderation_status: string
           place_name: string
+          reminded_at: string | null
           skill_level: number | null
           starts_at: string
           status: string
@@ -344,6 +345,7 @@ export type Database = {
           moderation_reason?: string | null
           moderation_status?: string
           place_name: string
+          reminded_at?: string | null
           skill_level?: number | null
           starts_at: string
           status?: string
@@ -373,6 +375,7 @@ export type Database = {
           moderation_reason?: string | null
           moderation_status?: string
           place_name?: string
+          reminded_at?: string | null
           skill_level?: number | null
           starts_at?: string
           status?: string
@@ -453,6 +456,62 @@ export type Database = {
           },
         ]
       }
+      notifications: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          id: string
+          kind: string
+          listing_id: string
+          read_at: string | null
+          request_count: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          listing_id: string
+          read_at?: string | null
+          request_count?: number
+          user_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          listing_id?: string
+          read_at?: string | null
+          request_count?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       osm_places: {
         Row: {
           category: string | null
@@ -509,6 +568,7 @@ export type Database = {
         Row: {
           birth_date: string
           created_at: string
+          muted_notifications: string[]
           requested_city: string | null
           ui_language: string
           user_id: string
@@ -517,6 +577,7 @@ export type Database = {
         Insert: {
           birth_date: string
           created_at?: string
+          muted_notifications?: string[]
           requested_city?: string | null
           ui_language?: string
           user_id: string
@@ -524,6 +585,7 @@ export type Database = {
         Update: {
           birth_date?: string
           created_at?: string
+          muted_notifications?: string[]
           requested_city?: string | null
           ui_language?: string
           user_id?: string
@@ -840,6 +902,29 @@ export type Database = {
           unread: number
         }[]
       }
+      claim_pushes: {
+        Args: { p_limit?: number }
+        Returns: {
+          actor_name: string
+          chat_closes_at: string
+          chat_id: string
+          in_chat: boolean
+          kind: string
+          language: string
+          listing_id: string
+          listing_title: string
+          message_body: string
+          place_name: string
+          queue_id: number
+          request_count: number
+          sender_name: string
+          starts_at: string
+          time_tbd: boolean
+          timezone: string
+          tokens: string[]
+          unread_count: number
+        }[]
+      }
       complete_onboarding: {
         Args: {
           p_birth_date: string
@@ -896,6 +981,13 @@ export type Database = {
         Args: { lat1: number; lat2: number; lng1: number; lng2: number }
         Returns: number
       }
+      due_push_tickets: {
+        Args: { p_limit?: number }
+        Returns: {
+          id: string
+          token: string
+        }[]
+      }
       feed_listings: {
         Args: {
           p_category?: string
@@ -924,6 +1016,34 @@ export type Database = {
           starts_at: string
           time_tbd: boolean
           title: string
+        }[]
+      }
+      finish_push_receipts: {
+        Args: { p_gone_tokens?: string[]; p_ticket_ids: string[] }
+        Returns: undefined
+      }
+      finish_pushes: {
+        Args: { p_gone_tokens?: string[]; p_queue_ids: number[]; p_tickets?: Json }
+        Returns: undefined
+      }
+      mark_notifications_read: { Args: Record<PropertyKey, never>; Returns: undefined }
+      my_notifications: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          actor_name: string
+          chat_closes_at: string
+          created_at: string
+          id: string
+          in_chat: boolean
+          kind: string
+          listing_id: string
+          listing_title: string
+          place_name: string
+          read_at: string
+          request_count: number
+          starts_at: string
+          time_tbd: boolean
+          timezone: string
         }[]
       }
       register_push_token: {

@@ -154,6 +154,56 @@
     "showBlocked": "Show the message from a blocked user",
     "hideBlocked": "Hide the message from a blocked user"
   },
+  "notifications": {
+    "title": "Notifications",
+    "bell": "Notifications, new: {{number}}",
+    "today": "Today",
+    "earlier": "Earlier",
+    "yesterday": "Yesterday",
+    "justNow": "Just now",
+    "minutesAgo": "{{number}} min ago",
+    "hoursAgo": "{{number}} h ago",
+    "unread": "New",
+    "empty": "No notifications",
+    "loadError": "Couldn't load notifications. Check your internet connection and try again.",
+    "retry": "Try again",
+    "requests": "New request",
+    "requestsNumber": "{{number}} new requests",
+    "invited": "You're invited!",
+    "invitedBody": "{{title}}. The group chat is open.",
+    "declined": "Not this time",
+    "declinedBody": "{{title}}. There are other meetups in the feed.",
+    "left": "{{name}} isn't coming",
+    "leftSomeone": "Someone isn't coming",
+    "leftBody": "{{title}}. A spot opened up.",
+    "cancelled": "Meetup cancelled",
+    "cancelledBody": "{{title}}. The chat stays open until {{date}}.",
+    "reminder": "In an hour, at {{time}}",
+    "reminderBody": "{{title}} · {{place}}",
+    "reminderTomorrow": "Meetup tomorrow",
+    "reminderTomorrowBody": "{{title}} · time agreed in the chat",
+    "message": "{{name}}: {{message}}",
+    "oneMoreMessage": "1 more new message",
+    "moreMessages": "{{number}} more new messages",
+    "channels": {
+      "meetups": "Meetups and requests",
+      "messages": "Chat messages",
+      "quiet": "Quiet answers"
+    },
+    "ask": {
+      "title": "Want to stay in the loop?",
+      "turnOn": "Turn on notifications",
+      "notNow": "Not now",
+      "now": "now"
+    },
+    "settings": {
+      "requests": "Requests to my meetups",
+      "answers": "Answers to my requests",
+      "messages": "Chat messages",
+      "reminders": "Meetup reminders",
+      "cancellations": "Cancelled meetups"
+    }
+  },
   "person": {
     "about": "About",
     "report": "Report",
@@ -321,6 +371,9 @@
     "email": "Email",
     "language": "App language",
     "city": "City",
+    "notifications": "Notifications",
+    "notificationsOn": "On",
+    "notificationsOff": "Off",
     "appearance": "Appearance",
     "theme": "Theme",
     "themes": {

@@ -58,4 +58,11 @@ export const ICONS = {
   collapsed: { ios: 'bubble.left', android: 'chat_bubble_outline', web: 'chat_bubble_outline' },
   cancelled: { ios: 'xmark.circle', android: 'cancel', web: 'cancel' },
   silent: { ios: 'bell.slash', android: 'notifications_off', web: 'notifications_off' },
+  // The kinds of notifications in their list.
+  invited: { ios: 'checkmark.circle', android: 'check_circle', web: 'check_circle' },
+  newRequests: { ios: 'person.badge.plus', android: 'person_add', web: 'person_add' },
+  meetupCancelled: { ios: 'calendar.badge.exclamationmark', android: 'event_busy', web: 'event_busy' },
+  reminder: { ios: 'alarm', android: 'alarm', web: 'alarm' },
+  left: { ios: 'person.badge.minus', android: 'person_remove', web: 'person_remove' },
+  declined: { ios: 'minus.circle', android: 'do_not_disturb_on', web: 'do_not_disturb_on' },
 } satisfies Record<string, IconName>;

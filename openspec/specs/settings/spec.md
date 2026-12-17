@@ -7,7 +7,7 @@ Gathers what a person sets for their account and the app in one place: the langu
 ## Requirements
 
 ### Requirement: Settings screen
-The gear on the profile SHALL open "Settings" with the groups "General" ("Email", "App language", "City"), "Appearance" ("Theme"), "Safety" ("Blocked users", "Community rules") and "Account" ("Delete account"), and with "Sign out" and the app's version pinned at the bottom.
+The gear on the profile SHALL open "Settings" with the groups "General" ("Email", "App language", "City", "Notifications"), "Appearance" ("Theme"), "Safety" ("Blocked users", "Community rules") and "Account" ("Delete account"), and with "Sign out" and the app's version pinned at the bottom.
 
 #### Scenario: Email
 - **WHEN** settings open
@@ -22,8 +22,8 @@ The gear on the profile SHALL open "Settings" with the groups "General" ("Email"
 - **THEN** a dialog shows the six rules accepted in onboarding, closed with "Done"
 
 #### Scenario: Other settings
-- **WHEN** the person taps "App language", changes "Theme", or taps "Blocked users", "Sign out" or "Delete account"
-- **THEN** the app behaves as `app-language`, `appearance`, `blocking`, `sign-in` and `account-deletion` describe
+- **WHEN** the person taps "App language" or "Notifications", changes "Theme", or taps "Blocked users", "Sign out" or "Delete account"
+- **THEN** the app behaves as `app-language`, `notifications`, `appearance`, `blocking`, `sign-in` and `account-deletion` describe
 
 ### Requirement: Changing the city
 "City" in settings SHALL show the person's city and SHALL let them change it to another supported city or to a city that isn't listed, saving the change at once.
