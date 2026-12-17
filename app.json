@@ -55,7 +55,8 @@
           "color": "#FF2BD6",
           "defaultChannel": "meetups"
         }
-      ]
+      ],
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,
