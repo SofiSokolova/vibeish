@@ -4,8 +4,8 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   TextInput,
   View,
@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FieldError } from '@/components/form-controls';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, Spacing } from '@/constants/theme';
+import { useBottomInset } from '@/hooks/use-bottom-inset';
 import { useEffects, useTheme } from '@/hooks/use-theme';
 import { SwipeError } from '@/lib/feed';
 
@@ -39,6 +40,7 @@ export function RequestNoteSheet({ organizer, onSend, onClose }: RequestNoteShee
   const theme = useTheme();
   const fx = useEffects();
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomInset();
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<SwipeError | null>(null);
@@ -67,8 +69,8 @@ export function RequestNoteSheet({ organizer, onSend, onClose }: RequestNoteShee
   return (
     <Modal visible transparent animationType="slide" onRequestClose={close} statusBarTranslucent navigationBarTranslucent>
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={[styles.backdrop, { backgroundColor: fx.note.backdrop }]}>
+        behavior="padding"
+        style={[styles.backdrop, { paddingTop: insets.top + Spacing.two, backgroundColor: fx.note.backdrop }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessible={false} focusable={false} />
         <View
           role="dialog"
@@ -80,31 +82,40 @@ export function RequestNoteSheet({ organizer, onSend, onClose }: RequestNoteShee
               backgroundColor: fx.note.sheet,
               borderTopColor: fx.note.border,
               boxShadow: fx.note.shadow,
-              paddingBottom: insets.bottom + 28,
+              paddingBottom: bottomInset + 28,
             },
           ]}>
           <View aria-hidden style={[styles.handle, { backgroundColor: theme.border }]} />
-          <ThemedText role="heading" style={styles.title}>
-            {t('note.title')}
-          </ThemedText>
-          <TextInput
-            value={note}
-            onChangeText={(value) => {
-              setNote(value);
-              setError(null);
-            }}
-            multiline
-            autoFocus
-            maxLength={NOTE_MAX_LENGTH}
-            placeholder={t('note.placeholder')}
-            placeholderTextColor={theme.textSecondary}
-            accessibilityLabel={t('note.label')}
-            editable={!sending}
-            style={[styles.field, { color: theme.text, backgroundColor: fx.note.field, borderColor: fx.note.fieldBorder }]}
-          />
-          <ThemedText type="small" themeColor="textSecondary">
-            {t('note.hint', { name: organizer })}
-          </ThemedText>
+          {/* Scrolls when the note is longer than the room above the keyboard; the buttons stay in view. */}
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={styles.bodyContent}
+            keyboardShouldPersistTaps="handled">
+            <ThemedText role="heading" style={styles.title}>
+              {t('note.title')}
+            </ThemedText>
+            <TextInput
+              value={note}
+              onChangeText={(value) => {
+                setNote(value);
+                setError(null);
+              }}
+              multiline
+              autoFocus
+              maxLength={NOTE_MAX_LENGTH}
+              placeholder={t('note.placeholder')}
+              placeholderTextColor={theme.textSecondary}
+              accessibilityLabel={t('note.label')}
+              editable={!sending}
+              style={[
+                styles.field,
+                { color: theme.text, backgroundColor: fx.note.field, borderColor: fx.note.fieldBorder },
+              ]}
+            />
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('note.hint', { name: organizer })}
+            </ThemedText>
+          </ScrollView>
           <FieldError error={error ? t(errorKeys[error]) : null} />
           <Pressable
             role="button"
@@ -145,6 +156,7 @@ const styles = StyleSheet.create({
   sheet: {
     width: '100%',
     maxWidth: 560,
+    maxHeight: '100%',
     alignSelf: 'center',
     gap: 12,
     paddingTop: Spacing.three,
@@ -158,6 +170,13 @@ const styles = StyleSheet.create({
     width: 44,
     height: 5,
     borderRadius: 3,
+  },
+  body: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  bodyContent: {
+    gap: 12,
   },
   title: {
     fontSize: 20,

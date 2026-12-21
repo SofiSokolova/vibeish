@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BackHandler,
+  KeyboardAvoidingView,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -24,6 +25,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ICONS } from '@/constants/icons';
 import { spokenLanguageNames } from '@/constants/languages';
 import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useBottomInset } from '@/hooks/use-bottom-inset';
 import { useEffects, useTheme } from '@/hooks/use-theme';
 import { currentLanguage } from '@/i18n';
 import { useAuth } from '@/lib/auth';
@@ -355,11 +357,14 @@ function OnboardingLayout({
   const theme = useTheme();
   const fx = useEffects();
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomInset();
   const current = STEPS.indexOf(step);
   const sides = { paddingLeft: insets.left + Spacing.four, paddingRight: insets.right + Spacing.four };
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.background, backgroundImage: fx.screenGlow ?? undefined }]}>
+    <KeyboardAvoidingView
+      behavior="padding"
+      style={[styles.screen, { backgroundColor: theme.background, backgroundImage: fx.screenGlow ?? undefined }]}>
       <View style={[styles.header, sides, { paddingTop: insets.top + Spacing.three }]}>
         <View style={styles.headerRow}>
           <RoundButton icon={ICONS.back} label={backLabel} disabled={backDisabled} onPress={onBack} />
@@ -405,11 +410,11 @@ function OnboardingLayout({
         style={[
           styles.footer,
           sides,
-          { paddingBottom: insets.bottom + Spacing.three, borderTopColor: theme.border },
+          { paddingBottom: bottomInset + Spacing.three, borderTopColor: theme.border },
         ]}>
         <View style={[styles.column, styles.footerContent]}>{footer}</View>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

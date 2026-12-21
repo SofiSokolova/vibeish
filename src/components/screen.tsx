@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackButton } from '@/components/back-button';
 import { ThemedText } from '@/components/themed-text';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useBottomInset } from '@/hooks/use-bottom-inset';
 import { useEffects, useTheme } from '@/hooks/use-theme';
 
 type ScreenProps = {
@@ -31,7 +32,8 @@ type ScreenProps = {
 
 /**
  * A screen as in the design: a header that stays at the top with a round back button and the
- * title, the content that scrolls under it, and an optional footer pinned at the bottom.
+ * title, the content that scrolls under it, and an optional footer pinned at the bottom. An
+ * open keyboard makes the content shorter, so the field being filled in stays in view.
  */
 export function Screen({
   title,
@@ -46,6 +48,7 @@ export function Screen({
   const theme = useTheme();
   const fx = useEffects();
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomInset();
   const sides = { paddingLeft: insets.left + Spacing.four, paddingRight: insets.right + Spacing.four };
   // Keeps a centred title in the middle when only one side has a button.
   const spacer = <View style={styles.spacer} />;
@@ -54,7 +57,9 @@ export function Screen({
   else if (centerTitle && action) start = spacer;
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.background, backgroundImage: fx.screenGlow ?? undefined }]}>
+    <KeyboardAvoidingView
+      behavior="padding"
+      style={[styles.screen, { backgroundColor: theme.background, backgroundImage: fx.screenGlow ?? undefined }]}>
       <View style={[styles.header, sides, { paddingTop: insets.top + Spacing.three }]}>
         <View style={styles.headerRow}>
           {start}
@@ -84,7 +89,7 @@ export function Screen({
           styles.content,
           sides,
           // With a footer, the footer keeps clear of the bottom edge instead of the content.
-          { paddingBottom: (footer ? 0 : insets.bottom) + Spacing.four },
+          { paddingBottom: (footer ? 0 : bottomInset) + Spacing.four },
         ]}>
         <View style={styles.column}>
           {description ? <ThemedText themeColor="textSecondary">{description}</ThemedText> : null}
@@ -97,12 +102,12 @@ export function Screen({
           style={[
             styles.footer,
             sides,
-            { paddingBottom: insets.bottom + Spacing.three, borderTopColor: theme.border },
+            { paddingBottom: bottomInset + Spacing.three, borderTopColor: theme.border },
           ]}>
           <View style={[styles.column, styles.footerContent]}>{footer}</View>
         </View>
       ) : null}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

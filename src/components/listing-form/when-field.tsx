@@ -296,6 +296,7 @@ function TimeColumn({
       role="radiogroup"
       aria-label={label}
       nestedScrollEnabled
+      keyboardShouldPersistTaps="handled"
       scrollEnabled={!disabled}
       showsVerticalScrollIndicator={false}
       contentOffset={{ x: 0, y: offset }}

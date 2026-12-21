@@ -2,7 +2,7 @@ import { useRef, useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 
-import { AnchoredPopover, type AnchorRect } from '@/components/anchored-popover';
+import { AnchoredPopover } from '@/components/anchored-popover';
 import { Icon } from '@/components/icon';
 import { SkillLevelDots } from '@/components/skill-level-dots';
 import { ThemedText } from '@/components/themed-text';
@@ -25,7 +25,8 @@ export function LevelField({ value, onChange }: LevelFieldProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const chip = useRef<ViewInstance>(null);
-  const [anchor, setAnchor] = useState<AnchorRect | null>(null);
+  // The button itself while the choice is open.
+  const [anchor, setAnchor] = useState<ViewInstance | null>(null);
 
   const colorOf = (level: SkillLevel | null) => (level === null ? theme.textSecondary : theme[skillLevelInfo(level).color]);
   const nameOf = (level: SkillLevel | null) => t(`listingLevel.${level === null ? 'any' : skillLevelInfo(level).slug}`);
@@ -39,7 +40,7 @@ export function LevelField({ value, onChange }: LevelFieldProps) {
         role="button"
         aria-label={t('create.levelLabel', { level: nameOf(value) })}
         aria-expanded={anchor !== null}
-        onPress={() => chip.current?.measureInWindow((x, y, width, height) => setAnchor({ x, y, width, height }))}
+        onPress={() => setAnchor(chip.current)}
         style={({ pressed }) => [
           styles.chip,
           { borderColor: color, backgroundColor: `${color}14` },
@@ -50,32 +51,34 @@ export function LevelField({ value, onChange }: LevelFieldProps) {
         <Icon name={ICONS.chooseMore} color={color} size={16} />
       </Pressable>
 
-      <AnchoredPopover visible={anchor !== null} anchor={anchor} onClose={() => setAnchor(null)}>
-        <View role="radiogroup" aria-label={t('create.level')} style={styles.options}>
-          {OPTIONS.map((option) => {
-            const optionColor = colorOf(option);
-            const chosen = option === value;
-            return (
-              <Pressable
-                key={option ?? 'any'}
-                role="radio"
-                aria-checked={chosen}
-                onPress={() => {
-                  onChange(option);
-                  setAnchor(null);
-                }}
-                style={({ pressed }) => [
-                  styles.option,
-                  { borderColor: chosen ? optionColor : theme.backgroundSelected },
-                  pressed && styles.pressed,
-                ]}>
-                <SkillLevelDots level={option} color={optionColor} size={9} />
-                <ThemedText style={[styles.optionText, { color: optionColor }]}>{nameOf(option)}</ThemedText>
-              </Pressable>
-            );
-          })}
-        </View>
-      </AnchoredPopover>
+      {anchor ? (
+        <AnchoredPopover anchor={anchor} onClose={() => setAnchor(null)}>
+          <View role="radiogroup" aria-label={t('create.level')} style={styles.options}>
+            {OPTIONS.map((option) => {
+              const optionColor = colorOf(option);
+              const chosen = option === value;
+              return (
+                <Pressable
+                  key={option ?? 'any'}
+                  role="radio"
+                  aria-checked={chosen}
+                  onPress={() => {
+                    onChange(option);
+                    setAnchor(null);
+                  }}
+                  style={({ pressed }) => [
+                    styles.option,
+                    { borderColor: chosen ? optionColor : theme.backgroundSelected },
+                    pressed && styles.pressed,
+                  ]}>
+                  <SkillLevelDots level={option} color={optionColor} size={9} />
+                  <ThemedText style={[styles.optionText, { color: optionColor }]}>{nameOf(option)}</ThemedText>
+                </Pressable>
+              );
+            })}
+          </View>
+        </AnchoredPopover>
+      ) : null}
     </View>
   );
 }

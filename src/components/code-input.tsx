@@ -1,9 +1,9 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { useEffects, useTheme } from '@/hooks/use-theme';
 
 type CodeInputProps = {
   label: string;
@@ -34,14 +34,13 @@ export function CodeInput({
   autoFocus = false,
 }: CodeInputProps) {
   const theme = useTheme();
+  const fx = useEffects();
   const [focused, setFocused] = useState(autoFocus);
-  // Long codes read more easily in two halves, like 1234 5678.
-  const groupSize = length > 6 && length % 2 === 0 ? length / 2 : length;
   const activeIndex = Math.min(value.length, length - 1);
 
   function cellBorder(index: number) {
     if (error) return theme.danger;
-    return focused && index === activeIndex ? theme.picked : theme.backgroundElement;
+    return focused && index === activeIndex ? theme.picked : fx.glassBorder;
   }
 
   return (
@@ -50,21 +49,9 @@ export function CodeInput({
       <View>
         <View aria-hidden style={styles.cells}>
           {Array.from({ length }, (_, index) => (
-            <Fragment key={index}>
-              {index > 0 && index % groupSize === 0 ? (
-                <View style={[styles.separator, { backgroundColor: theme.textSecondary }]} />
-              ) : null}
-              <View
-                style={[
-                  styles.cell,
-                  {
-                    backgroundColor: theme.backgroundElement,
-                    borderColor: cellBorder(index),
-                  },
-                ]}>
-                <ThemedText style={styles.digit}>{value[index] ?? ''}</ThemedText>
-              </View>
-            </Fragment>
+            <View key={index} style={[styles.cell, { backgroundColor: fx.glass, borderColor: cellBorder(index) }]}>
+              <ThemedText style={styles.digit}>{value[index] ?? ''}</ThemedText>
+            </View>
           ))}
         </View>
         <TextInput
@@ -104,30 +91,21 @@ const styles = StyleSheet.create({
   },
   cells: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
+    gap: Spacing.two,
   },
-  // Width follows the screen, and the height follows the width, so the boxes keep their shape on narrow phones.
+  // The boxes share the width of the field.
   cell: {
     flex: 1,
-    maxWidth: 52,
-    aspectRatio: 0.8,
-    maxHeight: 60,
-    borderRadius: Spacing.two,
+    height: 56,
+    borderRadius: 14,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   digit: {
-    fontSize: 24,
-    lineHeight: 32,
-    fontWeight: 600,
-  },
-  separator: {
-    width: Spacing.two,
-    height: 2,
-    borderRadius: 1,
-    marginHorizontal: Spacing.one,
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: 800,
   },
   // Covers the boxes, so a tap anywhere on them focuses the field, but stays invisible.
   input: {

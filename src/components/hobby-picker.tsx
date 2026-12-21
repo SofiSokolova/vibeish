@@ -1,8 +1,8 @@
 import { useRef, useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, useWindowDimensions, View, type ViewInstance, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type ViewInstance, type ViewStyle } from 'react-native';
 
-import { AnchoredPopover, type AnchorRect } from '@/components/anchored-popover';
+import { AnchoredPopover } from '@/components/anchored-popover';
 import { Button } from '@/components/button';
 import { SkillLevelDots } from '@/components/skill-level-dots';
 import { ThemedText } from '@/components/themed-text';
@@ -11,13 +11,6 @@ import { SKILL_LEVELS, skillLevelInfo, type SkillLevel } from '@/constants/skill
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { HobbyChoices } from '@/lib/hobbies';
-
-type OpenCard = {
-  slug: CategorySlug;
-  anchor: AnchorRect;
-  /** The screen size when the card opened. */
-  screen: { width: number; height: number };
-};
 
 /**
  * - `pick`: every hobby; a press picks it and opens the level card (onboarding).
@@ -42,13 +35,9 @@ type HobbyPickerProps = {
  */
 export function HobbyPicker({ value, onChange, mode = 'pick', legend = true }: HobbyPickerProps) {
   const { t } = useTranslation();
-  const screen = useWindowDimensions();
   const chips = useRef(new Map<CategorySlug, ViewInstance>());
-  const [card, setCard] = useState<OpenCard | null>(null);
-  const [cardVisible, setCardVisible] = useState(false);
-  // After a resize or a rotation the hobby is somewhere else, so the card would point at the wrong place.
-  const cardOpen =
-    cardVisible && card !== null && card.screen.width === screen.width && card.screen.height === screen.height;
+  // The hobby whose level card is open, and its chip.
+  const [card, setCard] = useState<{ slug: CategorySlug; anchor: ViewInstance } | null>(null);
   const shown = mode === 'levels' ? CATEGORIES.filter(({ slug }) => slug in value) : CATEGORIES;
   const opensLevels = (slug: CategorySlug) => mode !== 'toggle' && hasSkillLevels(slug);
 
@@ -69,15 +58,8 @@ export function HobbyPicker({ value, onChange, mode = 'pick', legend = true }: H
       return;
     }
     if (!(slug in value)) setLevel(slug, null);
-    const size = { width: screen.width, height: screen.height };
-    // A newly picked hobby gets a check mark and grows, which can move it to the next row,
-    // so it is measured on the next frame, after that change is on screen.
-    requestAnimationFrame(() => {
-      chips.current.get(slug)?.measureInWindow((x, y, width, height) => {
-        setCard({ slug, anchor: { x, y, width, height }, screen: size });
-        setCardVisible(true);
-      });
-    });
+    const anchor = chips.current.get(slug);
+    if (anchor) setCard({ slug, anchor });
   }
 
   return (
@@ -103,28 +85,28 @@ export function HobbyPicker({ value, onChange, mode = 'pick', legend = true }: H
             // is removed in the list of all hobbies instead.
             showCheck={mode !== 'levels'}
             pressable={mode !== 'levels' || opensLevels(slug)}
-            expanded={cardOpen && card.slug === slug}
+            expanded={card?.slug === slug}
             onPress={() => pressHobby(slug)}
           />
         ))}
       </View>
 
-      <AnchoredPopover visible={cardOpen} anchor={card?.anchor ?? null} onClose={() => setCardVisible(false)}>
-        {card ? (
+      {card ? (
+        <AnchoredPopover anchor={card.anchor} onClose={() => setCard(null)}>
           <LevelChoice
             slug={card.slug}
             level={value[card.slug] ?? null}
             onChoose={(level) => {
               setLevel(card.slug, level);
-              setCardVisible(false);
+              setCard(null);
             }}
             onRemove={() => {
               removeHobby(card.slug);
-              setCardVisible(false);
+              setCard(null);
             }}
           />
-        ) : null}
-      </AnchoredPopover>
+        </AnchoredPopover>
+      ) : null}
     </View>
   );
 }
@@ -340,8 +322,11 @@ const styles = StyleSheet.create({
   optionText: {
     flex: 1,
   },
+  // One under the other when large text leaves no room for both in a row.
   choiceActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
+    columnGap: Spacing.three,
   },
 });

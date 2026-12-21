@@ -51,6 +51,10 @@ The person SHALL write messages of up to 2000 characters in the "Message" field 
 - **WHEN** the message cannot be sent
 - **THEN** its text returns to the field and the chat says "No connection. Check your internet and try again." or "Something went wrong. Please try again."
 
+#### Scenario: Typing on a phone
+- **WHEN** the keyboard opens, or the typed text grows to more lines, while the newest messages are in view
+- **THEN** the field stays above the keyboard and the newest messages stay in view above the field
+
 ### Requirement: Live messages and reading
 The chat SHALL show new messages and the members' reading as they happen, mark the chat read up to the newest message while it is open, and give the person's own messages ticks for "Delivered", which turn to "Read" once someone else has read them.
 

@@ -234,9 +234,9 @@ secure_password_change = false
 # require_current_password = true
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
 max_frequency = "1s"
-# Number of characters used in the email OTP. The app asks for 8 digits (CODE_LENGTH in
-# src/app/sign-in.tsx), as the hosted project sends.
-otp_length = 8
+# Number of characters used in the email OTP, from 6 to 10. The app asks for 6 digits (CODE_LENGTH
+# in src/app/sign-in.tsx), and the hosted project has to send as many.
+otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
 otp_expiry = 3600
 

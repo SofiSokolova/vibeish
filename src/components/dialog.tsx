@@ -1,11 +1,21 @@
-import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, type ButtonVariant } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { useBottomInset } from '@/hooks/use-bottom-inset';
+import { useKeyboardOpen } from '@/hooks/use-keyboard-open';
 import { useTheme } from '@/hooks/use-theme';
 
 const MAX_WIDTH = 480;
@@ -33,6 +43,10 @@ type DialogProps = {
   placement?: DialogPlacement;
   /** A round icon above the title, such as the check after a report is sent. */
   icon?: { name: IconName; color: string };
+  /** The scrolling content, for a dialog that scrolls it itself, like the place search. */
+  bodyRef?: Ref<ScrollViewInstance>;
+  /** The content or the room for it got taller or shorter. */
+  onBodyResize?: () => void;
   children?: ReactNode;
 };
 
@@ -48,21 +62,9 @@ function actionVariant(danger: boolean, placement: DialogPlacement): ButtonVaria
  * closes it too. Used for whole lists to choose from, such as every language, and for
  * confirmations.
  */
-export function Dialog({
-  visible,
-  title,
-  closeLabel,
-  onClose,
-  action,
-  placement = 'center',
-  icon,
-  children,
-}: DialogProps) {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
-  const sheet = placement === 'bottom';
+export function Dialog({ visible, onClose, ...content }: DialogProps) {
   // Nothing closes the dialog while its action is running.
-  const busy = action?.loading ?? false;
+  const busy = content.action?.loading ?? false;
   const close = () => {
     if (!busy) onClose();
   };
@@ -75,33 +77,70 @@ export function Dialog({
       onRequestClose={close}
       statusBarTranslucent
       navigationBarTranslucent>
-      {/* Keeps a text field in the dialog, like a report's details, above the keyboard. */}
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <DialogContent {...content} busy={busy} onClose={close} />
+    </Modal>
+  );
+}
+
+type DialogContentProps = Omit<DialogProps, 'visible'> & {
+  /** The dialog's action is running, so its close button waits. */
+  busy: boolean;
+};
+
+/**
+ * What the window shows. Mounted together with it, so a keyboard that was open on the screen
+ * under the dialog doesn't count here: it closes as the dialog opens.
+ */
+function DialogContent({
+  title,
+  closeLabel,
+  busy,
+  onClose,
+  action,
+  placement = 'center',
+  icon,
+  bodyRef,
+  onBodyResize,
+  children,
+}: DialogContentProps) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomInset = useBottomInset();
+  // With the keyboard open a small phone has little room left, so the dialog takes nearly all of
+  // it, and its parts move closer together.
+  const tight = useKeyboardOpen();
+  const margin = tight ? Spacing.two : Spacing.four;
+  const sheet = placement === 'bottom';
+
+  return (
+    // Keeps a text field in the dialog, like a report's details, above the keyboard.
+    <KeyboardAvoidingView behavior="padding" style={styles.backdrop}>
+      <View
         style={[
-          styles.backdrop,
+          styles.area,
+          { paddingTop: insets.top + margin },
           sheet
-            ? { paddingTop: insets.top + Spacing.four, justifyContent: 'flex-end' }
+            ? styles.sheetArea
             : {
-                paddingTop: insets.top + Spacing.four,
-                paddingBottom: insets.bottom + Spacing.four,
+                paddingBottom: bottomInset + margin,
                 paddingLeft: insets.left + Spacing.three,
                 paddingRight: insets.right + Spacing.three,
               },
         ]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessible={false} focusable={false} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} focusable={false} />
         <View
           role="dialog"
           aria-modal
           aria-label={title}
-          onAccessibilityEscape={close}
+          onAccessibilityEscape={onClose}
           style={[
             styles.card,
             { backgroundColor: theme.popover, borderColor: theme.backgroundSelected },
+            tight && styles.tight,
             sheet && [
               styles.sheet,
               {
-                paddingBottom: insets.bottom + Spacing.four,
+                paddingBottom: bottomInset + Spacing.four,
                 paddingLeft: insets.left + Spacing.three,
                 paddingRight: insets.right + Spacing.three,
               },
@@ -115,6 +154,9 @@ export function Dialog({
           ) : null}
           <ThemedText style={styles.title}>{title}</ThemedText>
           <ScrollView
+            ref={bodyRef}
+            onLayout={onBodyResize}
+            onContentSizeChange={onBodyResize}
             style={styles.body}
             contentContainerStyle={styles.bodyContent}
             keyboardShouldPersistTaps="handled">
@@ -134,21 +176,27 @@ export function Dialog({
               variant={action ? 'secondary' : 'primary'}
               title={closeLabel}
               disabled={busy}
-              onPress={close}
+              onPress={onClose}
             />
           </View>
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+      </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
+    backgroundColor: BACKDROP,
+  },
+  area: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: BACKDROP,
+  },
+  sheetArea: {
+    justifyContent: 'flex-end',
   },
   card: {
     width: '100%',
@@ -159,6 +207,10 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.three,
     borderWidth: 1,
     boxShadow: '0px 8px 24px rgba(0, 0, 0, 0.16)',
+  },
+  tight: {
+    paddingVertical: Spacing.two,
+    gap: Spacing.two,
   },
   // Spans the bottom edge, with only its top rounded.
   sheet: {

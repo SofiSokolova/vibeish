@@ -45,7 +45,7 @@ export function LanguagePicker({
   );
 }
 
-/** The current interface language as a small button that opens the list in a dialog. */
+/** The current interface language as a small button, a globe with its code, that opens the list in a dialog. */
 export function LanguageButton() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -65,8 +65,7 @@ export function LanguageButton() {
           pressed && styles.pressed,
         ]}>
         <Icon name={ICONS.language} color={theme.text} size={16} />
-        <ThemedText style={styles.buttonText}>{LANGUAGE_NAMES[current]}</ThemedText>
-        <Icon name={ICONS.chooseMore} color={theme.text} size={14} />
+        <ThemedText style={styles.buttonText}>{current.toUpperCase()}</ThemedText>
       </Pressable>
       <LanguageDialog visible={open} onClose={() => setOpen(false)} />
     </>

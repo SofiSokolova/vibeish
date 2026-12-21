@@ -1,6 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 
 import { Chip } from '@/components/chip';
 import { Dialog } from '@/components/dialog';
@@ -71,6 +79,8 @@ function PlaceDialog({ city: startCity, onClose }: { city: CitySlug; onClose: (p
   const [city, setCity] = useState(startCity);
   const [query, setQuery] = useState('');
   const [result, setResult] = useState<SearchResult | null>(null);
+  const body = useRef<ScrollViewInstance>(null);
+  const fieldTop = useRef(0);
   const typedEnough = query.trim().length >= MIN_QUERY_LENGTH;
   const key = `${city}|${query.trim()}`;
 
@@ -96,8 +106,21 @@ function PlaceDialog({ city: startCity, onClose }: { city: CitySlug; onClose: (p
   const searching = typedEnough && current === null;
   const places = current?.places ?? [];
 
+  /** The places show under the field, so over the keyboard the field goes to the top and leaves them the room. */
+  function showResults() {
+    if (!Keyboard.isVisible()) return;
+    // Android scrolls before it applies the new sizes that called for it, hence the next frame.
+    requestAnimationFrame(() => body.current?.scrollTo({ y: fieldTop.current, animated: true }));
+  }
+
   return (
-    <Dialog visible title={t('create.where')} closeLabel={t('common.cancel')} onClose={() => onClose(null)}>
+    <Dialog
+      visible
+      title={t('create.where')}
+      closeLabel={t('common.cancel')}
+      onClose={() => onClose(null)}
+      bodyRef={body}
+      onBodyResize={showResults}>
       <View role="radiogroup" aria-label={t('create.city')} style={styles.cities}>
         {CITIES.map(({ slug }) => (
           <Chip key={slug} label={t(`city.${slug}`)} selected={city === slug} onPress={() => setCity(slug)} />
@@ -110,6 +133,9 @@ function PlaceDialog({ city: startCity, onClose }: { city: CitySlug; onClose: (p
         accessibilityLabel={t('create.searchPlace')}
         placeholderTextColor={theme.textSecondary}
         autoCorrect={false}
+        onLayout={({ nativeEvent }) => {
+          fieldTop.current = nativeEvent.layout.y;
+        }}
         style={[styles.search, { color: theme.text, backgroundColor: theme.background, borderColor: theme.border }]}
       />
       <SearchResults

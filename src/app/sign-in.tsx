@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
@@ -11,6 +11,7 @@ import { Logo } from '@/components/logo';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { useBottomInset } from '@/hooks/use-bottom-inset';
 import { useEffects, useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
 import { authErrorKey, type AuthErrorKey } from '@/lib/auth-errors';
@@ -22,7 +23,7 @@ const RESEND_DELAY_SECONDS = 60;
  * Digits in the emailed code. It must match the Supabase project setting "Email OTP length"
  * (Authentication → Sign In / Providers → Email) and `otp_length` in supabase/config.toml.
  */
-const CODE_LENGTH = 8;
+const CODE_LENGTH = 6;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** The column stays narrow on wide screens, like a phone. */
 const COLUMN_WIDTH = 440;
@@ -44,15 +45,16 @@ const SignInWork = {
 type SignInWork = (typeof SignInWork)[keyof typeof SignInWork];
 
 /**
- * Passwordless sign-in, in the neon design: the language in the corner, the wordmark and what
- * Vibeish is for, then an email address and the code Supabase sends to it. New and returning
- * people go through the same steps; the root layout takes it from there.
+ * Passwordless sign-in, in the neon design: the wordmark and the language at the top, then what
+ * Vibeish is for with the email field, and on the next step the code Supabase sends to that
+ * address. New and returning people go through the same steps; the root layout takes it from there.
  */
 export default function SignInScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const fx = useEffects();
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomInset();
   const { accountDeleted } = useAuth();
   const [step, setStep] = useState<SignInStep>(SignInStep.Email);
   const [email, setEmail] = useState('');
@@ -114,7 +116,7 @@ export default function SignInScreen() {
   }
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.background }]}>
+    <KeyboardAvoidingView behavior="padding" style={[styles.screen, { backgroundColor: theme.background }]}>
       <FeedBackdrop />
       <ScrollView
         // Lets a tap on a button go through while the keyboard is open.
@@ -123,21 +125,23 @@ export default function SignInScreen() {
           styles.content,
           {
             paddingTop: insets.top + Spacing.three,
-            paddingBottom: insets.bottom + Spacing.four,
+            paddingBottom: bottomInset + Spacing.four,
             paddingLeft: insets.left + Spacing.four,
             paddingRight: insets.right + Spacing.four,
           },
         ]}>
         <View style={styles.column}>
           <View style={styles.top}>
+            <Logo size={36} />
             <LanguageButton />
           </View>
 
-          <View style={styles.hero}>
-            <Logo size={48} />
-            <ThemedText style={styles.tagline}>{t('auth.tagline')}</ThemedText>
-            <ThemedText style={[styles.intro, { color: theme.textSecondary }]}>{t('auth.intro')}</ThemedText>
-          </View>
+          {step === SignInStep.Email ? (
+            <View style={styles.hero}>
+              <ThemedText style={styles.tagline}>{t('auth.tagline')}</ThemedText>
+              <ThemedText style={[styles.intro, { color: theme.textSecondary }]}>{t('auth.intro')}</ThemedText>
+            </View>
+          ) : null}
 
           {step === SignInStep.Email ? (
             <View style={styles.form}>
@@ -163,7 +167,8 @@ export default function SignInScreen() {
                 inputMode="email"
                 keyboardType="email-address"
                 textContentType="emailAddress"
-                returnKeyType="send"
+                // Not "send": Android takes a field with a send key for a chat and never offers to fill it in.
+                returnKeyType="go"
                 style={{
                   borderColor: error ? theme.danger : theme.picked,
                   backgroundColor: `${theme.picked}0F`,
@@ -179,7 +184,7 @@ export default function SignInScreen() {
             </View>
           ) : (
             <View style={styles.form}>
-              <ThemedText style={{ color: theme.textSecondary }}>{t('auth.codeSent', { email })}</ThemedText>
+              <CodeSentNote email={email} />
               <CodeInput
                 label={t('auth.code')}
                 length={CODE_LENGTH}
@@ -226,7 +231,22 @@ export default function SignInScreen() {
           </ThemedText>
         </View>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+/** Where the code went, with the address in bold so that a typo in it is easy to notice. */
+function CodeSentNote({ email }: { email: string }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const [before, after] = t('auth.codeSent', { email }).split(email);
+
+  return (
+    <ThemedText style={[styles.intro, { color: theme.textSecondary }]}>
+      {before}
+      <ThemedText style={[styles.intro, styles.address]}>{email}</ThemedText>
+      {after}
+    </ThemedText>
   );
 }
 
@@ -259,10 +279,12 @@ const styles = StyleSheet.create({
   },
   top: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
   hero: {
-    marginTop: 56,
+    marginTop: 44,
     gap: 14,
   },
   tagline: {
@@ -273,6 +295,9 @@ const styles = StyleSheet.create({
   intro: {
     fontSize: 15,
     lineHeight: 22,
+  },
+  address: {
+    fontWeight: 700,
   },
   form: {
     marginTop: 36,

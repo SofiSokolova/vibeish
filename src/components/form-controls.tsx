@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { Pressable, StyleSheet, View, type ViewInstance } from 'react-native';
 
-import { AnchoredPopover, type AnchorRect } from '@/components/anchored-popover';
+import { AnchoredPopover } from '@/components/anchored-popover';
 import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { ICONS } from '@/constants/icons';
@@ -160,7 +160,8 @@ export function SwitchRow({
 export function HintButton({ label, hint }: { label: string; hint: string }) {
   const theme = useTheme();
   const button = useRef<ViewInstance>(null);
-  const [anchor, setAnchor] = useState<AnchorRect | null>(null);
+  // The button itself while its hint is open.
+  const [anchor, setAnchor] = useState<ViewInstance | null>(null);
 
   return (
     <>
@@ -169,17 +170,17 @@ export function HintButton({ label, hint }: { label: string; hint: string }) {
         role="button"
         aria-label={label}
         aria-expanded={anchor !== null}
-        onPress={() =>
-          button.current?.measureInWindow((x, y, width, height) => setAnchor({ x, y, width, height }))
-        }
+        onPress={() => setAnchor(button.current)}
         style={({ pressed }) => [styles.hintButton, pressed && styles.pressed]}>
         <View style={[styles.hintMark, { borderColor: theme.textSecondary }]}>
           <ThemedText style={[styles.hintText, { color: theme.textSecondary }]}>?</ThemedText>
         </View>
       </Pressable>
-      <AnchoredPopover visible={anchor !== null} anchor={anchor} onClose={() => setAnchor(null)}>
-        <ThemedText type="small">{hint}</ThemedText>
-      </AnchoredPopover>
+      {anchor ? (
+        <AnchoredPopover anchor={anchor} onClose={() => setAnchor(null)}>
+          <ThemedText type="small">{hint}</ThemedText>
+        </AnchoredPopover>
+      ) : null}
     </>
   );
 }

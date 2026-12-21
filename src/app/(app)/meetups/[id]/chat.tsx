@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AnchoredPopover, type AnchorRect } from '@/components/anchored-popover';
+import { AnchoredPopover } from '@/components/anchored-popover';
 import { BackButton } from '@/components/back-button';
 import { Button } from '@/components/button';
 import { CommunityRules } from '@/components/community-rules';
@@ -31,6 +31,7 @@ import type { CategorySlug } from '@/constants/categories';
 import { HOBBY_IMAGES } from '@/constants/hobby-images';
 import { ICONS } from '@/constants/icons';
 import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useBottomInset } from '@/hooks/use-bottom-inset';
 import { useEffects, useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/lib/auth';
 import { isNetworkFailure } from '@/lib/auth-errors';
@@ -53,6 +54,9 @@ import { useOpenChat } from '@/lib/push';
 
 /** The longest message, as the database allows. */
 const MESSAGE_MAX_LENGTH = 2000;
+
+/** How far from the newest message the list still counts as scrolled to the end. */
+const END_DISTANCE = 40;
 
 /** The longest a timer can wait, about 24 days. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
@@ -140,15 +144,17 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
   const theme = useTheme();
   const fx = useEffects();
   const insets = useSafeAreaInsets();
+  const bottomInset = useBottomInset();
   const scroll = useRef<ScrollViewInstance>(null);
+  const atEnd = useRef(true);
   const [messages, setMessages] = useState(chat.messages);
   const [members, setMembers] = useState(chat.members);
   const [pending, setPending] = useState<Pending[]>([]);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<SendErrorKey | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
-  // The message whose menu is open, and the one being reported.
-  const [menu, setMenu] = useState<{ message: ChatMessage; anchor: AnchorRect } | null>(null);
+  // The message whose menu is open, with its bubble, and the one being reported.
+  const [menu, setMenu] = useState<{ message: ChatMessage; anchor: ViewInstance } | null>(null);
   const [reporting, setReporting] = useState<ChatMessage | null>(null);
   // Collapsed messages shown on this visit; they fold again the next time the chat opens.
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
@@ -158,6 +164,12 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
   const [closed, setClosed] = useState(() => now >= listing.chatClosesAt);
   const locale = i18n.language;
   const sides = { paddingLeft: insets.left + Spacing.three, paddingRight: insets.right + Spacing.three };
+
+  function scrollToEnd() {
+    scroll.current?.scrollToEnd({ animated: false });
+    // Android scrolls before it applies the new sizes that called for it, so the next frame goes the rest of the way.
+    requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: false }));
+  }
 
   // The chat turns into an archive when it closes, also while it is on screen.
   useEffect(() => {
@@ -265,7 +277,7 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
       style={[styles.screen, { backgroundColor: theme.background, backgroundImage: fx.screenGlow ?? undefined }]}>
       <View style={[styles.header, sides, { paddingTop: insets.top + Spacing.three, borderBottomColor: fx.bar.border }]}>
         <View style={[styles.column, styles.headerRow]}>
@@ -299,7 +311,15 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
         style={styles.scroll}
         contentContainerStyle={[styles.messages, sides]}
         keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
+        scrollEventThrottle={16}
+        onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
+          atEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - END_DISTANCE;
+        }}
+        // The keyboard and a growing field make the list shorter; the newest messages stay in view.
+        onLayout={() => {
+          if (atEnd.current) scrollToEnd();
+        }}
+        onContentSizeChange={scrollToEnd}>
         <View role="list" aria-label={t('chat.messages')} style={[styles.column, styles.list]}>
           <View role="listitem" style={[styles.system, { backgroundColor: fx.chat.system }]}>
             <ThemedText themeColor="textSecondary" style={styles.systemText}>
@@ -352,7 +372,7 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
         style={[
           styles.composer,
           sides,
-          { paddingBottom: insets.bottom + 12, borderTopColor: fx.bar.border, backgroundColor: theme.background },
+          { paddingBottom: bottomInset + 12, borderTopColor: fx.bar.border, backgroundColor: theme.background },
         ]}>
         <View style={[styles.column, styles.composerColumn]}>
           {notice ? (
@@ -412,20 +432,22 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
         <CommunityRules />
       </Dialog>
 
-      <AnchoredPopover visible={menu !== null} anchor={menu?.anchor ?? null} onClose={() => setMenu(null)}>
-        <View role="menu" aria-label={t('chat.messageMenu')}>
-          <Pressable
-            role="menuitem"
-            onPress={() => {
-              setReporting(menu?.message ?? null);
-              setMenu(null);
-            }}
-            style={({ pressed }) => [styles.menuItem, pressed && styles.pressed]}>
-            <Icon name={ICONS.report} color={theme.text} size={18} />
-            <ThemedText style={styles.menuText}>{t('chat.reportMessage')}</ThemedText>
-          </Pressable>
-        </View>
-      </AnchoredPopover>
+      {menu ? (
+        <AnchoredPopover anchor={menu.anchor} onClose={() => setMenu(null)}>
+          <View role="menu" aria-label={t('chat.messageMenu')}>
+            <Pressable
+              role="menuitem"
+              onPress={() => {
+                setReporting(menu.message);
+                setMenu(null);
+              }}
+              style={({ pressed }) => [styles.menuItem, pressed && styles.pressed]}>
+              <Icon name={ICONS.report} color={theme.text} size={18} />
+              <ThemedText style={styles.menuText}>{t('chat.reportMessage')}</ThemedText>
+            </Pressable>
+          </View>
+        </AnchoredPopover>
+      ) : null}
       <ReportDialog
         target={reporting ? { kind: 'message', messageId: reporting.id } : null}
         blockOffer={blockOffer}
@@ -532,7 +554,7 @@ type MessageBubbleProps = {
   /** Opens the sender's profile from their name. */
   onName?: () => void;
   /** A long press opens the message's menu next to the bubble. */
-  onMenu?: (anchor: AnchorRect) => void;
+  onMenu?: (bubble: ViewInstance) => void;
   /** Folds a shown message from someone the person blocked back into its placeholder. */
   onHide?: () => void;
 };
@@ -549,7 +571,7 @@ function MessageBubble({ message, mine, name, nameColor, time, status, onName, o
   };
 
   function openMenu() {
-    bubble.current?.measureInWindow((x, y, width, height) => onMenu?.({ x, y, width, height }));
+    if (bubble.current) onMenu?.(bubble.current);
   }
 
   if (onHide) {
