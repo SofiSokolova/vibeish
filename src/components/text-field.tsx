@@ -2,7 +2,7 @@ import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { useEffects, useTheme } from '@/hooks/use-theme';
 
 type TextFieldProps = TextInputProps & {
   label: string;
@@ -11,12 +11,16 @@ type TextFieldProps = TextInputProps & {
   error?: string | null;
   /** Shown at the end of the label's line, such as how many characters are used. */
   counter?: string;
+  /** Draws an outline: in a dialog, which has the field's own color, the field needs one to be seen. */
+  outlined?: boolean;
 };
 
 /** A labelled text input with an optional hint or error underneath. */
-export function TextField({ label, hint, error, counter, style, ...props }: TextFieldProps) {
+export function TextField({ label, hint, error, counter, outlined, style, ...props }: TextFieldProps) {
   const theme = useTheme();
+  const fx = useEffects();
   const note = error ?? hint;
+  const borderColor = outlined ? theme.border : theme.backgroundElement;
 
   return (
     <View style={styles.field}>
@@ -39,8 +43,8 @@ export function TextField({ label, hint, error, counter, style, ...props }: Text
           props.multiline && styles.multiline,
           {
             color: theme.text,
-            backgroundColor: theme.backgroundElement,
-            borderColor: error ? theme.danger : theme.backgroundElement,
+            backgroundColor: outlined ? fx.glass : theme.backgroundElement,
+            borderColor: error ? theme.danger : borderColor,
           },
           style,
         ]}

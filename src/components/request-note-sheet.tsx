@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -9,6 +9,7 @@ import {
   StyleSheet,
   TextInput,
   View,
+  type TextInputInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,6 +17,7 @@ import { FieldError } from '@/components/form-controls';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useBottomInset } from '@/hooks/use-bottom-inset';
+import { useKeyboardOnOpen } from '@/hooks/use-keyboard-on-open';
 import { useEffects, useTheme } from '@/hooks/use-theme';
 import { SwipeError } from '@/lib/feed';
 
@@ -41,9 +43,12 @@ export function RequestNoteSheet({ organizer, onSend, onClose }: RequestNoteShee
   const fx = useEffects();
   const insets = useSafeAreaInsets();
   const bottomInset = useBottomInset();
+  const field = useRef<TextInputInstance>(null);
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<SwipeError | null>(null);
+
+  useKeyboardOnOpen(field);
 
   function close() {
     if (!sending) onClose();
@@ -95,6 +100,7 @@ export function RequestNoteSheet({ organizer, onSend, onClose }: RequestNoteShee
               {t('note.title')}
             </ThemedText>
             <TextInput
+              ref={field}
               value={note}
               onChangeText={(value) => {
                 setNote(value);

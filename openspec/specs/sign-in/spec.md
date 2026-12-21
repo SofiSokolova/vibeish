@@ -21,6 +21,10 @@ The sign-in screen SHALL show the Vibeish wordmark and the language button at th
 - **WHEN** a code was sent and the screen asks for it
 - **THEN** the wordmark and the language button stay, and "Friends with no benefits" and what the app is for are gone
 
+#### Scenario: Taller than the phone
+- **WHEN** the screen doesn't fit the phone, as on a small one with very large text
+- **THEN** it scrolls below the phone's status bar and never shows behind the clock
+
 ### Requirement: Request a code by email
 The app SHALL send a sign-in code to a valid email address and then ask for that code. New and returning people go through the same steps.
 

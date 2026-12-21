@@ -66,6 +66,21 @@ The chat SHALL show new messages and the members' reading as they happen, mark t
 - **WHEN** another member has read the chat past the person's message
 - **THEN** that message's ticks change color from "Delivered" to "Read"
 
+### Requirement: Newest messages in view
+The chat SHALL open at its newest messages and follow new ones while the newest are in view, and SHALL leave the person where they are while they read older ones.
+
+#### Scenario: At the newest messages
+- **WHEN** new messages come while the newest ones are in view
+- **THEN** the chat moves on, so the new ones are in view too
+
+#### Scenario: Reading older messages
+- **WHEN** new messages come after the person scrolled up to older ones
+- **THEN** the older ones stay where they are on the screen, and the new ones wait at the end of the chat
+
+#### Scenario: Own message
+- **WHEN** the person sends a message, also after scrolling up to older ones
+- **THEN** the chat moves to that message
+
 ### Requirement: Unread messages
 The app SHALL count, for each meetup chat the person is in, the messages from others that they have not read, leaving out people they blocked, and SHALL show the count on "Chat", "Open chat", "Group chat" and, added up, on "My meetups" in the menu.
 

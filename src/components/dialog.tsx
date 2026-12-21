@@ -23,6 +23,11 @@ const MAX_WIDTH = 480;
 const BACKDROP = 'rgba(0, 0, 0, 0.5)';
 /** The rounded top of a sheet at the bottom edge. */
 const SHEET_RADIUS = 28;
+/**
+ * How far the scrolling part reaches past its content on both sides. With the same width it would
+ * cut a field's outline on the right, where a point isn't a whole number of pixels.
+ */
+const BODY_OVERLAP = 2;
 
 /** Where a dialog opens: in the middle of the screen, or as a sheet at the bottom edge. */
 type DialogPlacement = 'center' | 'bottom';
@@ -244,9 +249,11 @@ const styles = StyleSheet.create({
   body: {
     flexGrow: 0,
     flexShrink: 1,
+    marginHorizontal: -BODY_OVERLAP,
   },
   bodyContent: {
     gap: Spacing.three,
+    paddingHorizontal: BODY_OVERLAP,
   },
   actions: {
     gap: Spacing.two,

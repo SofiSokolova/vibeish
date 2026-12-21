@@ -50,10 +50,19 @@ type OtherCityFieldProps = {
   error?: string | null;
   onSubmitEditing?: () => void;
   autoFocus?: boolean;
+  /** For the field in a dialog, as in `TextField`. */
+  outlined?: boolean;
 };
 
 /** The name of a city that is not in the list yet. */
-export function OtherCityField({ value, onChangeText, error, onSubmitEditing, autoFocus }: OtherCityFieldProps) {
+export function OtherCityField({
+  value,
+  onChangeText,
+  error,
+  onSubmitEditing,
+  autoFocus,
+  outlined,
+}: OtherCityFieldProps) {
   const { t } = useTranslation();
 
   return (
@@ -65,6 +74,7 @@ export function OtherCityField({ value, onChangeText, error, onSubmitEditing, au
       onChangeText={onChangeText}
       maxLength={100}
       autoFocus={autoFocus}
+      outlined={outlined}
       autoCapitalize="words"
       returnKeyType="done"
       onSubmitEditing={onSubmitEditing}

@@ -10,7 +10,7 @@ import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { ICONS } from '@/constants/icons';
 import { Spacing } from '@/constants/theme';
-import { useEffects, useTheme } from '@/hooks/use-theme';
+import { useTheme } from '@/hooks/use-theme';
 import { isNetworkFailure } from '@/lib/auth-errors';
 import { REPORT_DETAILS_MAX, ReportReason, sendReport, type ReportTarget } from '@/lib/reports';
 
@@ -44,7 +44,6 @@ type ReportDialogProps = {
 export function ReportDialog({ target, blockOffer, onClose, onBlocked }: ReportDialogProps) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const fx = useEffects();
   const [step, setStep] = useState<Step>(Step.Form);
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState('');
@@ -142,8 +141,7 @@ export function ReportDialog({ target, blockOffer, onClose, onBlocked }: ReportD
         onChangeText={setDetails}
         maxLength={REPORT_DETAILS_MAX}
         multiline
-        // The field's own color is the dialog's, so it gets an outline as in the design.
-        style={{ borderColor: theme.border, backgroundColor: fx.glass }}
+        outlined
       />
       <ThemedText type="small" themeColor="textSecondary">
         {t('report.anonymous')}

@@ -146,7 +146,9 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
   const insets = useSafeAreaInsets();
   const bottomInset = useBottomInset();
   const scroll = useRef<ScrollViewInstance>(null);
+  // Whether the person is at the newest messages, and how far down the list was scrolled last.
   const atEnd = useRef(true);
+  const scrolledTo = useRef(0);
   const [messages, setMessages] = useState(chat.messages);
   const [members, setMembers] = useState(chat.members);
   const [pending, setPending] = useState<Pending[]>([]);
@@ -165,7 +167,9 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
   const locale = i18n.language;
   const sides = { paddingLeft: insets.left + Spacing.three, paddingRight: insets.right + Spacing.three };
 
-  function scrollToEnd() {
+  /** Keeps the newest messages in view when the list or its content changes size; older ones being read stay put. */
+  function followEnd() {
+    if (!atEnd.current) return;
     scroll.current?.scrollToEnd({ animated: false });
     // Android scrolls before it applies the new sizes that called for it, so the next frame goes the rest of the way.
     requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: false }));
@@ -205,6 +209,8 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
     const body = draft.trim();
     if (!body) return;
     const key = `pending-${Date.now()}`;
+    // The person's own message comes into view, also from older ones.
+    atEnd.current = true;
     setPending((current) => [...current, { key, body }]);
     setDraft('');
     setError(null);
@@ -313,13 +319,14 @@ function ChatView({ chat, userId }: { chat: ChatData; userId: string }) {
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}
         onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
-          atEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - END_DISTANCE;
+          const nearEnd = contentOffset.y + layoutMeasurement.height >= contentSize.height - END_DISTANCE;
+          // A new message moves the end away too, until the list has followed, so only scrolling up leaves it.
+          atEnd.current = nearEnd || (atEnd.current && contentOffset.y >= scrolledTo.current);
+          scrolledTo.current = contentOffset.y;
         }}
-        // The keyboard and a growing field make the list shorter; the newest messages stay in view.
-        onLayout={() => {
-          if (atEnd.current) scrollToEnd();
-        }}
-        onContentSizeChange={scrollToEnd}>
+        // The keyboard and a growing field make the list shorter.
+        onLayout={followEnd}
+        onContentSizeChange={followEnd}>
         <View role="list" aria-label={t('chat.messages')} style={[styles.column, styles.list]}>
           <View role="listitem" style={[styles.system, { backgroundColor: fx.chat.system }]}>
             <ThemedText themeColor="textSecondary" style={styles.systemText}>

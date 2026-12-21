@@ -379,6 +379,7 @@ function CityDialog({ profile, onClose }: { profile: MyProfile; onClose: () => v
           error={error === 'onboarding.city.errors.otherCity' ? t(error) : null}
           onSubmitEditing={saveOtherCity}
           autoFocus={!profile.requestedCity}
+          outlined
         />
       ) : null}
       <FieldError error={error && error !== 'onboarding.city.errors.otherCity' ? t(error) : null} />

@@ -13,6 +13,10 @@ Asking to join, from a card in the feed or the meetup's screen, SHALL open a she
 - **WHEN** the sheet opens
 - **THEN** it has an empty "Note" field, "{{name}} will see your note and your profile." with the organizer's name, "Send request" and "Cancel"
 
+#### Scenario: Ready for typing
+- **WHEN** the sheet opens, also after the warning
+- **THEN** the cursor is in the "Note" field and on a phone the keyboard is open, and it stays closed once the person closes it
+
 #### Scenario: Sending
 - **WHEN** the person taps "Send request", with or without a note
 - **THEN** the request with the note goes to the organizer and the sheet closes

@@ -116,7 +116,10 @@ export default function SignInScreen() {
   }
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={[styles.screen, { backgroundColor: theme.background }]}>
+    // The status bar's space stays out of what scrolls: with large text the screen is longer than a small phone.
+    <KeyboardAvoidingView
+      behavior="padding"
+      style={[styles.screen, { paddingTop: insets.top, backgroundColor: theme.background }]}>
       <FeedBackdrop />
       <ScrollView
         // Lets a tap on a button go through while the keyboard is open.
@@ -124,7 +127,7 @@ export default function SignInScreen() {
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: insets.top + Spacing.three,
+            paddingTop: Spacing.three,
             paddingBottom: bottomInset + Spacing.four,
             paddingLeft: insets.left + Spacing.four,
             paddingRight: insets.right + Spacing.four,
