@@ -29,6 +29,10 @@ The meetup's screen, "Meetup", SHALL show the hobby with its picture, who the me
 - **WHEN** the organizer has deleted their account
 - **THEN** "Deleted account" shows in place of their name and photo
 
+#### Scenario: Taller than the phone
+- **WHEN** the meetup doesn't fit the phone, as with a long text from the organizer or with very large text
+- **THEN** what is on the screen scrolls away below the phone's status bar and never shows behind the clock, and its end stays above the phone's navigation bar
+
 ### Requirement: Responding on the meetup screen
 On someone else's meetup the screen SHALL pin "NAH" and "VIBE · ask to join" at the bottom while the person can still ask to join, and otherwise SHALL show there where they stand with it. The person's own meetup has neither.
 

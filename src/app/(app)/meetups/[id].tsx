@@ -2,7 +2,13 @@ import { Image } from 'expo-image';
 import { router, useIsFocused, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import Animated, {
+  useAnimatedRef,
+  useAnimatedStyle,
+  useScrollOffset,
+  type AnimatedRef,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
@@ -146,8 +152,10 @@ function MeetupDetailsView({ meetup, userId }: { meetup: MeetupDetails; userId: 
   const [noteOpen, setNoteOpen] = useState(false);
   const [warningOpen, setWarningOpen] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [heroHeight, setHeroHeight] = useState(0);
   const [sentNow, setSentNow] = useState<{ withNote: boolean } | null>(null);
   const checking = useRef(false);
+  const scroll = useAnimatedRef<Animated.ScrollView>();
   const focused = useIsFocused();
   const blockedNow = useBlockChanges(userId);
   const pushAsk = usePushAsk();
@@ -214,8 +222,9 @@ function MeetupDetailsView({ meetup, userId }: { meetup: MeetupDetails; userId: 
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
-      <ScrollView style={styles.scroll}>
+      <Animated.ScrollView ref={scroll} style={styles.scroll}>
         <View
+          onLayout={({ nativeEvent }) => setHeroHeight(nativeEvent.layout.height)}
           style={[
             styles.hero,
             sides,
@@ -247,7 +256,8 @@ function MeetupDetailsView({ meetup, userId }: { meetup: MeetupDetails; userId: 
           </View>
         </View>
 
-        <View style={[styles.main, sides, { paddingBottom: Spacing.five }]}>
+        {/* An own meetup has no buttons at the bottom to keep its end above the phone's navigation bar. */}
+        <View style={[styles.main, sides, { paddingBottom: meetup.own ? insets.bottom + Spacing.four : Spacing.five }]}>
           <View style={[styles.column, styles.mainContent]}>
             {meetup.description ? (
               <View style={styles.section}>
@@ -278,7 +288,8 @@ function MeetupDetailsView({ meetup, userId }: { meetup: MeetupDetails; userId: 
             <LocationBlock name={meetup.placeName} details={cityName} label={`${meetup.placeName}, ${cityName}`} />
           </View>
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
+      {heroHeight > 0 ? <StatusBarBackdrop scroll={scroll} heroHeight={heroHeight} /> : null}
 
       {meetup.own ? null : (
         <View
@@ -348,6 +359,30 @@ function MeetupDetailsView({ meetup, userId }: { meetup: MeetupDetails; userId: 
         onClose={() => setReporting(false)}
       />
       {pushAsk.preview ? <PushAskSheet preview={pushAsk.preview} onClose={pushAsk.close} /> : null}
+    </View>
+  );
+}
+
+type StatusBarBackdropProps = {
+  scroll: AnimatedRef<Animated.ScrollView>;
+  heroHeight: number;
+};
+
+/**
+ * Covers what scrolls behind the phone's clock with what is there without it: the screen's background and,
+ * while the header is in view, the header's color once more at the same place. So the text and the buttons
+ * go away below the status bar, and no edge shows.
+ */
+function StatusBarBackdrop({ scroll, heroHeight }: StatusBarBackdropProps) {
+  const theme = useTheme();
+  const fx = useEffects();
+  const insets = useSafeAreaInsets();
+  const scrolled = useScrollOffset(scroll);
+  const heroStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -scrolled.get() }] }));
+
+  return (
+    <View style={[styles.statusBar, { height: insets.top, backgroundColor: theme.background }]}>
+      <Animated.View style={[{ height: heroHeight, backgroundImage: fx.card.header }, heroStyle]} />
     </View>
   );
 }
@@ -462,6 +497,13 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
+  },
+  statusBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    overflow: 'hidden',
   },
   hero: {
     paddingBottom: Spacing.four,
